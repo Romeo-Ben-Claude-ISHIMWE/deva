@@ -98,6 +98,12 @@ test('roles: receptionist sees appointments but cannot edit content or users', a
   assert.equal(public1.status, 201);
   const bot = await fetch(`${base}/api/appointments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Bot', phone: '+250 788 000 000', website: 'spam' }) });
   assert.equal(bot.status, 200);
+  // Dr. Odile Murekatete (19) does not work on Mondays; 2030-01-07 is a Monday.
+  const monday = await fetch(`${base}/api/appointments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Jane Patient', phone: '+250 788 000 000', doctorId: 19, preferredDate: '2030-01-07' }) });
+  assert.equal(monday.status, 400);
+  assert.match((await monday.json()).error, /not available/);
+  const past = await fetch(`${base}/api/appointments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Jane Patient', phone: '+250 788 000 000', preferredDate: '2020-01-01' }) });
+  assert.equal(past.status, 400);
   const badPhone = await fetch(`${base}/api/appointments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'X Y', phone: 'abc' }) });
   assert.equal(badPhone.status, 400);
 

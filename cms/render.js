@@ -3,10 +3,10 @@
 // renderSite() is pure: it takes content and returns { 'path/index.html': html }.
 const fs = require('fs');
 const path = require('path');
+const sched = require('./schedule');
 
 const SITE_URL = 'https://devamc.com';
 const LAYOUT = fs.readFileSync(path.join(__dirname, 'layout.html'), 'utf8');
-const DAYS = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday']];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const SOCIAL_ICONS = { facebook: 'fab fa-facebook', instagram: 'fab fa-instagram', linkedin: 'fab fa-linkedin', x: 'fab fa-twitter-square', twitter: 'fab fa-twitter-square', youtube: 'fab fa-youtube', tiktok: 'fab fa-tiktok' };
 const SOCIAL_NAMES = { facebook: 'Facebook', instagram: 'Instagram', linkedin: 'LinkedIn', x: 'Twitter (X)', twitter: 'Twitter (X)', youtube: 'YouTube', tiktok: 'TikTok' };
@@ -161,7 +161,8 @@ ${row('<input class="form-control" name="name" placeholder="Your Name" required 
 ${row('<input class="form-control" name="phone" placeholder="Your Phone" required maxlength="40" type="tel" autocomplete="tel"/>')}
 ${row('<input class="form-control" name="email" placeholder="Your Email (optional)" maxlength="160" type="email" autocomplete="email"/>')}
 ${compact ? '' : row(`<select class="form-control" name="doctorId"><option value="">Any doctor / not sure</option>${options}</select>`)}
-${compact ? '' : row('<input class="form-control" name="preferredDate" type="date" aria-label="Preferred date"/>')}
+${compact ? '' : row(`<input class="form-control" name="preferredDate" type="date" aria-label="Preferred date" min="${ctx.buildDate}"/><div class="deva-date-hint" aria-live="polite"></div>`)}
+${compact ? '' : scheduleData(ctx, ctx.schedule)}
 <div class="form-group textarea"><textarea class="form-control" name="message" placeholder="How can we help?" rows="${compact ? 5 : 6}" maxlength="2000"></textarea></div>
 <div class="btn-wrapper"><button class="boxed-btn lawyer-page" type="submit">${esc(buttonLabel)}</button></div>
 </form>`;
@@ -178,9 +179,29 @@ function doctorCard(ctx, d, homeVariant) {
   return homeVariant ? card : `<div class="col-lg-4">${card}</div>`;
 }
 
+// The usual weekly hours. Sunday appears only when someone works on Sundays.
 function scheduleTable(rows) {
-  const body = rows.map((r) => `<tr><td>${esc(r.speciality)}</td><td>${esc(r.doctor)}</td>${DAYS.map(([k]) => `<td>${esc(r.days?.[k] || '-')}</td>`).join('')}</tr>`).join('');
-  return `<div class="table-responsive"><table class="table table-striped text-nowrap table-hover table-bordered align-middle"><thead class="table-dark"><tr><th>Speciality</th><th>Doctor Name</th>${DAYS.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+  const weeks = rows.map((r) => sched.toWeek(r));
+  const days = sched.DAY_KEYS.filter((k) => k !== 'sun' || weeks.some((w) => w.sun.length));
+  const body = rows.map((r, i) => `<tr><td>${esc(r.speciality)}</td><td>${esc(r.doctor)}</td>${days.map((k) => `<td>${esc(sched.formatSlots(weeks[i][k]))}</td>`).join('')}</tr>`).join('');
+  return `<div class="table-responsive"><table class="table table-striped text-nowrap table-hover table-bordered align-middle"><thead class="table-dark"><tr><th>Speciality</th><th>Doctor Name</th>${days.map((k) => `<th>${sched.DAY_NAMES[k]}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+// Schedule data for deva-site.js, which shows the coming days with leave and special hours.
+// Only entries that are not over yet are embedded; the page works out "today" in the clinic's time zone.
+function scheduleData(ctx, rows) {
+  const ids = new Set(rows.map((r) => r.id));
+  const data = {
+    timeZone: sched.CLINIC_TIME_ZONE,
+    rows: rows.map((r) => ({ id: r.id, doctor: r.doctor, speciality: r.speciality, doctorId: r.doctorId, week: sched.toWeek(r) })),
+    exceptions: ctx.exceptions.filter((e) => ids.has(e.scheduleId) && e.to >= ctx.buildDate).map(({ id, scheduleId, from, to, kind, slots, note }) => ({ id, scheduleId, from, to, kind, slots, note })),
+  };
+  // JSON inside <script>: escape "<" so text such as "</script>" cannot end the block.
+  return `<script type="application/json" class="deva-schedule-data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+}
+
+function scheduleBlock(ctx, rows, mode) {
+  return `<div class="deva-schedule" data-mode="${mode}">${scheduleData(ctx, rows)}<div class="deva-schedule-live"></div><div class="deva-schedule-usual">${scheduleTable(rows)}</div></div>`;
 }
 
 function sectionTitle(sec) {
@@ -241,7 +262,7 @@ ${a.buttonLabel ? `<div class="btn-wrapper"><a class="boxed-btn lawyer-home" hre
   }
 
   if (sec.schedule?.visible !== false && ctx.schedule.length) {
-    out.push(`<div class="const-team-member-area padding-top-60 padding-bottom-60"><div class="container">${sectionTitle(sec.schedule)}<div class="row justify-content-center"><div class="col-lg-12"><div class="container py-4">${scheduleTable(ctx.schedule)}</div></div></div></div></div>`);
+    out.push(`<div class="const-team-member-area padding-top-60 padding-bottom-60"><div class="container">${sectionTitle(sec.schedule)}<div class="row justify-content-center"><div class="col-lg-12"><div class="container py-4">${scheduleBlock(ctx, ctx.schedule, 'all')}</div></div></div></div></div>`);
   }
 
   if (sec.counters?.visible !== false && (h.counters || []).length) {
@@ -295,7 +316,7 @@ ${sp ? `<p class="margin-top-20"><a href="${href(specialtyUrl(sp))}">More in ${e
 </div></div>
 <div class="row margin-top-60">
 <div class="col-lg-7">${d.bio ? `<div class="description-wrap"><h3 class="title">About ${esc(d.name)}</h3>${d.bio}</div>` : ''}
-${rows.length ? `<h3 class="title margin-top-40">Availability</h3>${scheduleTable(rows)}` : ''}</div>
+${rows.length ? `<h3 class="title margin-top-40">Availability</h3>${scheduleBlock(ctx, rows, 'doctor')}` : ''}</div>
 <div class="col-lg-5"><div class="right-content-wrap deva-form-card">${appointmentForm(ctx, { title: `Book with ${d.name}`, doctorId: d.id })}</div></div>
 </div>
 </div></div></div></div></section>`;
@@ -377,6 +398,8 @@ function buildContext(content, now = new Date()) {
     specialties: doctorsData.specialties || [],
     doctors: (doctorsData.doctors || []).filter((d) => d.published !== false).sort(byOrder),
     schedule: doctorsData.schedule || [],
+    exceptions: doctorsData.exceptions || [],
+    buildDate: sched.addDays(sched.todayInClinic(now), -1),
     departments: ((content.departments || {}).departments || []).filter((d) => d.published !== false).sort(byOrder),
     categories: (content.posts || {}).categories || [],
     posts: ((content.posts || {}).posts || []).filter((p) => p.status === 'published' && (!p.date || p.date <= now.toISOString().slice(0, 10)))

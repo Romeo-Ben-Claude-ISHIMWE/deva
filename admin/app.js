@@ -513,24 +513,237 @@
           postbox('Photo', imageField(doc, 'photo'), h('p', { class: 'help' }, 'A portrait photo works best (about 450 × 550 px).'))))));
   }
 
-  const DAYS = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday']];
-  async function viewSchedule() {
+  // ------------------------------------------------------------------ schedule calendar
+  const DAYS = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']];
+  const JS_DAY = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const CLINIC_TZ = 'Africa/Kigali';
+  const clinicToday = () => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: CLINIC_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); } catch { return today(); } };
+  const utcDate = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+  const isoAdd = (iso, n) => { const d = utcDate(iso); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const dayKeyOf = (iso) => JS_DAY[utcDate(iso).getUTCDay()];
+  const dateLabel = (iso, opts) => utcDate(iso).toLocaleDateString(undefined, { timeZone: 'UTC', ...opts });
+  const fmtTime = (hhmm) => { const [hh, mm] = hhmm.split(':').map(Number); return `${hh % 12 || 12}:${String(mm).padStart(2, '0')}${hh >= 12 ? 'pm' : 'am'}`; };
+  const fmtSlots = (slots) => (slots.length ? slots.map((s) => `${fmtTime(s.start)}–${fmtTime(s.end)}`).join(', ') : 'Day off');
+  const rangeLabel = (e) => (e.from === e.to ? dateLabel(e.from, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+    : `${dateLabel(e.from, { day: 'numeric', month: 'short' })} – ${dateLabel(e.to, { day: 'numeric', month: 'short', year: 'numeric' })}`);
+  const newRowId = (prefix) => `${prefix}_${Math.random().toString(16).slice(2, 10).padEnd(8, '0')}`;
+  function availability(all, row, iso) {
+    const ex = (all.exceptions || []).filter((e) => e.scheduleId === row.id && e.from <= iso && iso <= e.to).sort((a) => (a.kind === 'off' ? -1 : 1))[0];
+    if (ex) return { slots: ex.kind === 'off' ? [] : ex.slots, ex };
+    return { slots: (row.week && row.week[dayKeyOf(iso)]) || [], ex: null };
+  }
+  const shortName = (name) => String(name || '').replace(/^(prof\.?\s*)?(dr\.?\s*)?/i, '').replace(/^(dr\.?\s*)/i, '').trim();
+
+  // Edits a list of {start,end} shifts in place.
+  function slotsEditor(slots, onChange) {
+    const box = h('div', { class: 'slots' });
+    const draw = () => {
+      box.replaceChildren(
+        ...slots.map((s, i) => h('div', { class: 'slot' },
+          h('input', { type: 'time', value: s.start, 'aria-label': 'Start time', step: 300, oninput: (e) => { s.start = e.target.value; onChange(); } }),
+          h('span', {}, 'to'),
+          h('input', { type: 'time', value: s.end, 'aria-label': 'End time', step: 300, oninput: (e) => { s.end = e.target.value; onChange(); } }),
+          h('button', { type: 'button', class: 'icon-btn', title: 'Remove shift', 'aria-label': 'Remove shift', onclick: () => { slots.splice(i, 1); onChange(); draw(); } }, icon('fas fa-times')))),
+        slots.length < 4 ? h('button', { type: 'button', class: 'button-link', onclick: () => { const last = slots[slots.length - 1]; slots.push(last ? { start: last.end, end: last.end < '20:00' ? '20:00' : '23:00' } : { start: '08:30', end: '17:30' }); onChange(); draw(); } }, slots.length ? '+ Add shift' : '+ Working') : null);
+    };
+    draw();
+    return box;
+  }
+
+  function validWeek(all) {
+    for (const r of all.schedule) {
+      if (!r.doctor.trim()) return 'Every row needs a doctor name.';
+      for (const [k, name] of DAYS) for (const s of r.week[k]) {
+        if (!s.start || !s.end) return `${r.doctor}, ${name}: fill in both times or remove the shift.`;
+        if (s.end <= s.start) return `${r.doctor}, ${name}: the shift ends before it starts.`;
+      }
+    }
+    return null;
+  }
+
+  async function viewSchedule(params) {
     const { data } = await load('doctors', true);
     const all = clone(data);
-    const body = h('tbody');
-    const draw = () => body.replaceChildren(...all.schedule.map((r, i) => h('tr', {},
-      h('td', {}, input(r, 'speciality', { 'aria-label': 'Speciality' })),
-      h('td', {}, input(r, 'doctor', { 'aria-label': 'Doctor name' }),
-        select(r, 'doctorId', [['', 'Not linked'], ...all.doctors.map((d) => [d.id, `Profile: ${d.name}`])], { numeric: true, 'aria-label': 'Linked profile', style: 'margin-top:4px;width:100%;font-size:12px' })),
-      DAYS.map(([k, label]) => h('td', {}, h('input', { type: 'text', value: r.days[k] || '-', 'aria-label': `${r.doctor} ${label}`, placeholder: '-', oninput: (e) => { r.days[k] = e.target.value; markDirty(); } }))),
-      h('td', {}, h('button', { type: 'button', class: 'button button-small', 'aria-label': 'Move up', disabled: i === 0, onclick: () => { [all.schedule[i - 1], all.schedule[i]] = [all.schedule[i], all.schedule[i - 1]]; markDirty(); draw(); } }, icon('fas fa-arrow-up')),
-        h('button', { type: 'button', class: 'button-link danger', style: 'margin-left:6px', onclick: () => { if (confirm('Remove this row?')) { all.schedule.splice(i, 1); markDirty(); draw(); } } }, 'Remove')))));
+    all.exceptions = all.exceptions || [];
+    const tab = params.get('tab') || 'calendar';
+    const persist = async (summary) => { const saved = await save('doctors', all, summary); Object.assign(all, clone(saved)); };
+
+    const tabs = h('nav', { class: 'nav-tab-wrapper', 'aria-label': 'Schedule views' },
+      [['calendar', 'Calendar'], ['hours', 'Weekly hours'], ['leave', 'Leave & special days']].map(([k, label]) => h('a', { href: `#/schedule?tab=${k}`, class: `nav-tab${tab === k ? ' nav-tab-active' : ''}`, 'aria-current': tab === k ? 'page' : null }, label)));
+
+    let body;
+    if (tab === 'hours') body = weeklyHours(all, persist);
+    else if (tab === 'leave') body = leaveList(all, persist);
+    else body = monthCalendar(all, persist, params);
+    return shell('doctors', h('div', {}, h('h1', {}, 'Doctors Schedule', h('button', { type: 'button', class: 'button page-title-action', onclick: () => openLeaveModal(all, persist, {}) }, icon('fas fa-plus'), ' Add leave or special day')),
+      h('p', { class: 'help' }, 'The usual weekly hours show on the homepage and on each doctor’s page. Leave and special days override them for those dates, and the booking forms won’t accept a date when the doctor is away.'),
+      tabs, body));
+  }
+
+  function monthCalendar(all, persist, params) {
+    const todayIso = clinicToday();
+    let month = /^\d{4}-\d{2}$/.test(params.get('month') || '') ? params.get('month') : todayIso.slice(0, 7);
+    let filter = params.get('doctor') || '';
+    const grid = h('div', { class: 'cal-grid', role: 'grid' });
+    const title = h('h2', { class: 'cal-title' });
+    const draw = () => {
+      const first = `${month}-01`;
+      const offset = (utcDate(first).getUTCDay() + 6) % 7;
+      const start = isoAdd(first, -offset);
+      title.textContent = utcDate(first).toLocaleDateString(undefined, { timeZone: 'UTC', month: 'long', year: 'numeric' });
+      const rows = all.schedule.filter((r) => !filter || r.id === filter);
+      const cells = [];
+      for (let i = 0; i < 42; i++) {
+        const iso = isoAdd(start, i);
+        if (i >= 35 && iso.slice(0, 7) !== month) break;
+        const inMonth = iso.slice(0, 7) === month;
+        const statuses = rows.map((r) => ({ r, ...availability(all, r, iso) }));
+        const working = statuses.filter((s) => s.slots.length);
+        const changes = statuses.filter((s) => s.ex);
+        const items = filter
+          ? statuses.map((s) => h('div', { class: `chip ${s.ex ? (s.ex.kind === 'off' ? 'chip-off' : 'chip-special') : s.slots.length ? 'chip-work' : 'chip-none'}` }, s.ex && s.ex.kind === 'off' ? (s.ex.note || 'Not available') : fmtSlots(s.slots)))
+          : [working.length ? h('div', { class: 'chip chip-work' }, `${working.length} working`) : h('div', { class: 'chip chip-none' }, 'Nobody scheduled'),
+            ...changes.slice(0, 3).map((s) => h('div', { class: `chip ${s.ex.kind === 'off' ? 'chip-off' : 'chip-special'}`, title: s.r.doctor }, `${shortName(s.r.doctor)}: ${s.ex.kind === 'off' ? 'off' : 'special'}`)),
+            changes.length > 3 ? h('div', { class: 'chip chip-none' }, `+${changes.length - 3} more`) : null];
+        cells.push(h('button', { type: 'button', role: 'gridcell', class: `cal-day${inMonth ? '' : ' other'}${iso === todayIso ? ' today' : ''}${iso < todayIso ? ' past' : ''}`, 'aria-label': dateLabel(iso, { weekday: 'long', day: 'numeric', month: 'long' }), onclick: () => openDayModal(all, persist, iso, filter) },
+          h('span', { class: 'num' }, String(Number(iso.slice(8)))), ...items));
+      }
+      grid.replaceChildren(...DAYS.map(([, n]) => h('div', { class: 'cal-head', role: 'columnheader' }, n.slice(0, 3))), ...cells);
+    };
+    const shift = (n) => { const [y, m] = month.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); month = d.toISOString().slice(0, 7); history.replaceState(null, '', `#/schedule?tab=calendar&month=${month}${filter ? `&doctor=${filter}` : ''}`); draw(); };
+    const doctorSel = h('select', { 'aria-label': 'Show doctor', onchange: (e) => { filter = e.target.value; history.replaceState(null, '', `#/schedule?tab=calendar&month=${month}${filter ? `&doctor=${filter}` : ''}`); draw(); } },
+      h('option', { value: '' }, 'All doctors'), all.schedule.map((r) => h('option', { value: r.id }, r.doctor)));
+    doctorSel.value = filter;
     draw();
-    return shell('doctors', h('div', {}, h('h1', {}, 'Doctors Schedule'),
-      h('p', { class: 'help' }, 'This table appears on the homepage. Linking a row to a profile also shows the hours on that doctor’s page. Use “-” for days off, e.g. “9:00 AM - 5:00 PM”.'),
-      h('div', { style: 'overflow-x:auto' }, h('table', { class: 'widefat schedule-table' }, h('thead', {}, h('tr', {}, h('th', {}, 'Speciality'), h('th', {}, 'Doctor'), DAYS.map(([, l]) => h('th', {}, l)), h('th', {}, ''))), body)),
-      h('p', {}, h('button', { type: 'button', class: 'button', onclick: () => { all.schedule.push({ speciality: '', doctor: '', doctorId: null, days: { mon: '-', tue: '-', wed: '-', thu: '-', fri: '-', sat: '-' } }); markDirty(); draw(); } }, icon('fas fa-plus'), ' Add row'), ' ',
-        h('button', { type: 'button', class: 'button-primary', onclick: (e) => guard(async () => { await save('doctors', all, 'Update doctors schedule'); route(); }, e.currentTarget) }, 'Save schedule'))));
+    return h('div', { class: 'postbox cal' }, h('div', { class: 'cal-bar' },
+      h('div', { class: 'cal-nav' }, h('button', { type: 'button', class: 'button', 'aria-label': 'Previous month', onclick: () => shift(-1) }, icon('fas fa-chevron-left')), title,
+        h('button', { type: 'button', class: 'button', 'aria-label': 'Next month', onclick: () => shift(1) }, icon('fas fa-chevron-right')),
+        h('button', { type: 'button', class: 'button', onclick: () => { month = todayIso.slice(0, 7); shift(0); } }, 'Today')),
+      doctorSel),
+    h('div', { class: 'cal-scroll' }, grid),
+    h('p', { class: 'cal-legend' }, h('span', { class: 'chip chip-work' }, 'Working'), h('span', { class: 'chip chip-special' }, 'Special hours'), h('span', { class: 'chip chip-off' }, 'Not available'), ' Click a day to see who is in and to change it.'));
+  }
+
+  function modal(title, body, footer, small = true) {
+    const close = () => bd.remove();
+    const bd = h('div', { class: 'modal-backdrop', onclick: (e) => { if (e.target === bd) close(); } },
+      h('div', { class: `modal${small ? ' small' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+        h('header', {}, h('h2', {}, title), h('button', { type: 'button', 'aria-label': 'Close', onclick: close }, '×')),
+        h('div', { class: 'body' }, body), footer ? h('footer', {}, footer(close)) : null));
+    document.body.append(bd);
+    const first = bd.querySelector('input,select,textarea,button.button-primary');
+    if (first) first.focus();
+    return close;
+  }
+
+  function openDayModal(all, persist, iso, filter) {
+    const rows = all.schedule.filter((r) => !filter || r.id === filter);
+    const list = h('table', { class: 'widefat' }, h('tbody', {}, rows.map((r) => {
+      const a = availability(all, r, iso);
+      return h('tr', {},
+        h('td', {}, h('strong', {}, r.doctor), h('div', { class: 'help' }, r.speciality)),
+        h('td', {}, a.ex ? h('span', { class: `chip ${a.ex.kind === 'off' ? 'chip-off' : 'chip-special'}` }, a.ex.kind === 'off' ? (a.ex.note || 'Not available') : `${fmtSlots(a.slots)}${a.ex.note ? ` · ${a.ex.note}` : ''}`)
+          : h('span', { class: `chip ${a.slots.length ? 'chip-work' : 'chip-none'}` }, fmtSlots(a.slots))),
+        h('td', { style: 'text-align:right;white-space:nowrap' }, a.ex
+          ? h('button', { type: 'button', class: 'button-link danger', onclick: (e) => guard(async () => {
+            const ex = a.ex;
+            if (ex.from !== ex.to && !confirm(`This entry covers ${rangeLabel(ex)}. Remove all of it?`)) return;
+            all.exceptions = all.exceptions.filter((x) => x.id !== ex.id); await persist(`Remove ${ex.kind === 'off' ? 'leave' : 'special hours'} for ${r.doctor}`); close(); route();
+          }, e.currentTarget) }, 'Remove change')
+          : h('span', {}, h('button', { type: 'button', class: 'button button-small', onclick: () => { close(); openLeaveModal(all, persist, { scheduleId: r.id, from: iso, to: iso, kind: 'off' }); } }, 'Mark off'), ' ',
+            h('button', { type: 'button', class: 'button button-small', onclick: () => { close(); openLeaveModal(all, persist, { scheduleId: r.id, from: iso, to: iso, kind: 'hours', slots: a.slots.length ? clone(a.slots) : [{ start: '08:30', end: '17:30' }] }); } }, 'Change hours'))));
+    })));
+    const close = modal(dateLabel(iso, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), h('div', {}, list),
+      (c) => [h('button', { type: 'button', class: 'button', onclick: () => { c(); openLeaveModal(all, persist, { from: iso, to: iso, kind: 'off', allDoctors: true, note: 'Clinic closed' }); } }, 'Close clinic this day'), h('button', { type: 'button', class: 'button-primary', onclick: c }, 'Done')], false);
+  }
+
+  function openLeaveModal(all, persist, preset) {
+    const todayIso = clinicToday();
+    const form = { scheduleId: preset.scheduleId || (all.schedule[0] && all.schedule[0].id) || '', from: preset.from || todayIso, to: preset.to || preset.from || todayIso, kind: preset.kind || 'off', slots: preset.slots || [{ start: '08:30', end: '17:30' }], note: preset.note || '', allDoctors: Boolean(preset.allDoctors) };
+    const hoursBox = h('div', { hidden: form.kind !== 'hours' }, field('Hours on these days', slotsEditor(form.slots, () => {})));
+    const doctorField = field('Doctor', select(form, 'scheduleId', all.schedule.map((r) => [r.id, `${r.doctor} — ${r.speciality}`])));
+    doctorField.hidden = form.allDoctors;
+    const body = h('div', {},
+      h('label', { class: 'check', style: 'margin-bottom:12px' }, h('input', { type: 'checkbox', checked: form.allDoctors, onchange: (e) => { form.allDoctors = e.target.checked; doctorField.hidden = form.allDoctors; } }), 'All doctors (clinic closed, public holiday)'),
+      doctorField,
+      h('div', { class: 'grid2' }, field('From', input(form, 'from', { type: 'date' })), field('To (inclusive)', input(form, 'to', { type: 'date' }))),
+      h('div', { class: 'field' }, h('div', { class: 'label' }, 'Type'),
+        h('label', { class: 'check' }, h('input', { type: 'radio', name: 'kind', checked: form.kind === 'off', onchange: () => { form.kind = 'off'; hoursBox.hidden = true; } }), 'Not available (leave, training, holiday)'),
+        h('label', { class: 'check' }, h('input', { type: 'radio', name: 'kind', checked: form.kind === 'hours', onchange: () => { form.kind = 'hours'; hoursBox.hidden = false; } }), 'Different hours on these days')),
+      hoursBox,
+      field('Note shown on the website (optional)', input(form, 'note', { maxlength: 60, placeholder: 'e.g. Annual leave, Public holiday, Conference' })));
+    modal(preset.allDoctors ? 'Close the clinic' : 'Add leave or special day', body, (close) => [
+      h('button', { type: 'button', class: 'button', onclick: close }, 'Cancel'),
+      h('button', { type: 'button', class: 'button-primary', onclick: (e) => guard(async () => {
+        if (!form.from) return toast('Choose a start date.', true);
+        if (!form.to || form.to < form.from) form.to = form.from;
+        if (form.kind === 'hours') {
+          if (!form.slots.length) return toast('Add at least one shift.', true);
+          if (form.slots.some((s) => !s.start || !s.end || s.end <= s.start)) return toast('Each shift needs a start time before its end time.', true);
+        }
+        const targets = form.allDoctors ? all.schedule.map((r) => r.id) : [form.scheduleId];
+        if (!targets[0]) return toast('Choose a doctor.', true);
+        for (const id of targets) all.exceptions.push({ id: newRowId('x'), scheduleId: id, from: form.from, to: form.to, kind: form.kind, slots: form.kind === 'hours' ? clone(form.slots) : [], note: form.note.trim() });
+        const who = form.allDoctors ? 'all doctors' : all.schedule.find((r) => r.id === form.scheduleId).doctor;
+        await persist(`${form.kind === 'off' ? 'Leave' : 'Special hours'} for ${who}: ${form.from}${form.to !== form.from ? ` to ${form.to}` : ''}`);
+        close(); route();
+      }, e.currentTarget) }, 'Save'),
+    ]);
+  }
+
+  function leaveList(all, persist) {
+    const todayIso = clinicToday();
+    let showPast = false;
+    const wrap = h('div');
+    const byId = new Map(all.schedule.map((r) => [r.id, r]));
+    const draw = () => {
+      // Entries that are identical apart from the doctor (e.g. a clinic closure) are shown as one row.
+      const groups = new Map();
+      for (const e of all.exceptions.filter((x) => showPast || x.to >= todayIso)) {
+        const key = JSON.stringify([e.from, e.to, e.kind, e.slots, e.note]);
+        if (!groups.has(key)) groups.set(key, { ...e, items: [] });
+        groups.get(key).items.push(e);
+      }
+      const rows = [...groups.values()].sort((a, b) => a.from.localeCompare(b.from));
+      const who = (g) => (g.items.length === all.schedule.length && all.schedule.length > 1 ? h('strong', {}, 'All doctors')
+        : g.items.map((e) => (byId.get(e.scheduleId) || {}).doctor || '—').join(', '));
+      wrap.replaceChildren(listTable({ rows, empty: showPast ? 'No leave or special days yet.' : 'No upcoming leave or special days. Use “Add leave or special day”, or click a day in the calendar.', columns: [
+        { label: 'Doctor', render: who },
+        { label: 'Dates', render: (g) => [rangeLabel(g), g.to < todayIso ? h('span', { class: 'state' }, ' — Past') : null] },
+        { label: 'Change', render: (g) => h('span', { class: `chip ${g.kind === 'off' ? 'chip-off' : 'chip-special'}` }, g.kind === 'off' ? 'Not available' : fmtSlots(g.slots)) },
+        { label: 'Note', cls: 'hide-mobile', render: (g) => g.note || '—' },
+        { label: '', render: (g) => h('button', { type: 'button', class: 'button-link danger', onclick: (ev) => guard(async () => {
+          if (!confirm(`Remove this entry (${rangeLabel(g)})${g.items.length > 1 ? ` for ${g.items.length} doctors` : ''}?`)) return;
+          const ids = new Set(g.items.map((e) => e.id));
+          all.exceptions = all.exceptions.filter((x) => !ids.has(x.id)); await persist('Remove schedule change'); route();
+        }, ev.currentTarget) }, 'Remove') },
+      ] }), h('p', {}, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: showPast, onchange: (e) => { showPast = e.target.checked; draw(); } }), 'Show past entries')));
+    };
+    draw();
+    return wrap;
+  }
+
+  function weeklyHours(all, persist) {
+    const box = h('div');
+    const draw = () => box.replaceChildren(...all.schedule.map((r, i) => h('div', { class: 'postbox hours-card' },
+      h('div', { class: 'hours-head' },
+        h('div', { class: 'grid3', style: 'flex:1' },
+          field('Doctor name', input(r, 'doctor')), field('Speciality', input(r, 'speciality')),
+          field('Doctor profile', select(r, 'doctorId', [['', 'Not linked'], ...all.doctors.map((d) => [d.id, d.name])], { numeric: true }), 'Shows these hours on the profile and checks bookings.')),
+        h('div', { class: 'item-tools' },
+          h('button', { type: 'button', title: 'Move up', 'aria-label': 'Move up', disabled: i === 0, onclick: () => { [all.schedule[i - 1], all.schedule[i]] = [all.schedule[i], all.schedule[i - 1]]; markDirty(); draw(); } }, icon('fas fa-arrow-up')),
+          h('button', { type: 'button', class: 'remove', title: 'Remove doctor from schedule', 'aria-label': 'Remove doctor from schedule', onclick: () => { if (confirm(`Remove ${r.doctor || 'this row'} from the schedule? Their leave entries go too.`)) { all.exceptions = all.exceptions.filter((e) => e.scheduleId !== r.id); all.schedule.splice(i, 1); markDirty(); draw(); } } }, icon('fas fa-trash-alt')))),
+      h('div', { class: 'week' }, DAYS.map(([k, name]) => h('div', { class: `weekday${r.week[k].length ? '' : ' off'}` },
+        h('div', { class: 'weekday-name' }, name),
+        slotsEditor(r.week[k], () => { markDirty(); }),
+        k === 'mon' ? h('button', { type: 'button', class: 'button-link', title: 'Copy Monday’s hours to Tuesday–Friday', onclick: () => { for (const d of ['tue', 'wed', 'thu', 'fri']) r.week[d] = clone(r.week.mon); markDirty(); draw(); } }, 'Copy to Tue–Fri') : null))))),
+    h('p', {}, h('button', { type: 'button', class: 'button', onclick: () => { all.schedule.push({ id: newRowId('s'), speciality: '', doctor: '', doctorId: null, week: { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] } }); markDirty(); draw(); } }, icon('fas fa-plus'), ' Add doctor to schedule')));
+    draw();
+    return h('div', {}, box, h('p', { class: 'sticky-save' }, h('button', { type: 'button', class: 'button-primary', onclick: (e) => guard(async () => {
+      const problem = validWeek(all);
+      if (problem) return toast(problem, true);
+      await persist('Update weekly hours'); route();
+    }, e.currentTarget) }, 'Save weekly hours')));
   }
 
   async function viewSpecialties() {
