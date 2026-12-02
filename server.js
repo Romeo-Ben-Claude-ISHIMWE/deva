@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const { GitHubRepo, LocalRepo } = require('./lib/storage');
 const auth = require('./lib/auth');
 const content = require('./lib/content');
+const schedule = require('./cms/schedule');
 
 const root = __dirname;
 loadEnvFile(path.join(root, '.env'));
@@ -274,9 +275,17 @@ route('POST', '/api/appointments', { public: true, limit: 16 * 1024 }, async (re
   if (!/^[+()\d\s.-]{7,40}$/.test(phone)) throw new HttpError(400, 'Please enter a valid phone number.');
   const email = clean(body.email, 160);
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Please check your email address.');
-  const doctors = (await contentRepo.readJSON('content/doctors.json', {})).doctors || [];
-  const doctor = doctors.find((d) => String(d.id) === String(body.doctorId));
+  const doctorsData = await contentRepo.readJSON('content/doctors.json', {});
+  const doctor = (doctorsData.doctors || []).find((d) => String(d.id) === String(body.doctorId));
   const preferredDate = /^\d{4}-\d{2}-\d{2}$/.test(body.preferredDate || '') ? body.preferredDate : '';
+  if (preferredDate) {
+    const today = schedule.todayInClinic();
+    if (preferredDate < today) throw new HttpError(400, 'Please choose today or a later date.');
+    const rows = doctor ? (doctorsData.schedule || []).filter((r) => r.doctorId === doctor.id) : [];
+    if (rows.length && !rows.some((r) => schedule.availabilityOn(r, preferredDate, doctorsData.exceptions).slots.length)) {
+      throw new HttpError(400, `${doctor.name} is not available on that date. Please pick another day or call us.`);
+    }
+  }
   const now = new Date();
   const record = {
     id: `${now.getTime().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,

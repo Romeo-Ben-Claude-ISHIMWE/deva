@@ -155,134 +155,355 @@
   ],
   "schedule": [
     {
+      "id": "s_0efa73a6",
       "speciality": "Gynecology - Obstetrics and Gynecological Oncologist",
       "doctor": "Dr. Odile MUREKATETE",
       "doctorId": 19,
-      "days": {
-        "mon": "-",
-        "tue": "-",
-        "wed": "9:00 AM - 6:00 PM",
-        "thu": "-",
-        "fri": "1:00 PM - 6:00 PM",
-        "sat": "9:00 AM - 6:00 PM"
+      "week": {
+        "mon": [],
+        "tue": [],
+        "wed": [
+          {
+            "start": "09:00",
+            "end": "18:00"
+          }
+        ],
+        "thu": [],
+        "fri": [
+          {
+            "start": "13:00",
+            "end": "18:00"
+          }
+        ],
+        "sat": [
+          {
+            "start": "09:00",
+            "end": "18:00"
+          }
+        ],
+        "sun": []
       }
     },
     {
+      "id": "s_4b6d7d58",
       "speciality": "Gynecology - Obstetrics",
       "doctor": "Prof.Dr Diomède NTASUMBUMUYANGE",
       "doctorId": 13,
-      "days": {
-        "mon": "-",
-        "tue": "-",
-        "wed": "-",
-        "thu": "-",
-        "fri": "-",
-        "sat": "-"
+      "week": {
+        "mon": [],
+        "tue": [],
+        "wed": [],
+        "thu": [],
+        "fri": [],
+        "sat": [],
+        "sun": []
       }
     },
     {
+      "id": "s_5f0d5b94",
       "speciality": "Pediatrics Cardiologist",
       "doctor": "Prof. Dr Joseph MUCUMBITSI",
       "doctorId": 16,
-      "days": {
-        "mon": "10:30 AM - 2:30 PM",
-        "tue": "10:30 AM - 2:30 PM",
-        "wed": "10:30 AM - 2:30 PM",
-        "thu": "10:30 AM - 2:30 PM",
-        "fri": "10:30 AM - 2:30 PM",
-        "sat": "10:30 AM - 2:30 PM"
+      "week": {
+        "mon": [
+          {
+            "start": "10:30",
+            "end": "14:30"
+          }
+        ],
+        "tue": [
+          {
+            "start": "10:30",
+            "end": "14:30"
+          }
+        ],
+        "wed": [
+          {
+            "start": "10:30",
+            "end": "14:30"
+          }
+        ],
+        "thu": [
+          {
+            "start": "10:30",
+            "end": "14:30"
+          }
+        ],
+        "fri": [
+          {
+            "start": "10:30",
+            "end": "14:30"
+          }
+        ],
+        "sat": [
+          {
+            "start": "10:30",
+            "end": "14:30"
+          }
+        ],
+        "sun": []
       }
     },
     {
+      "id": "s_a98e693f",
       "speciality": "Internal Medicine",
       "doctor": "Dr. Aimé NIYONSABA",
       "doctorId": 9,
-      "days": {
-        "mon": "6:00 PM - 8:00 PM",
-        "tue": "6:00 PM - 8:00 PM",
-        "wed": "6:00 PM - 8:00 PM",
-        "thu": "6:00 PM - 8:00 PM",
-        "fri": "6:00 PM - 8:00 PM",
-        "sat": "10:00 AM - 7:00 PM"
+      "week": {
+        "mon": [
+          {
+            "start": "18:00",
+            "end": "20:00"
+          }
+        ],
+        "tue": [
+          {
+            "start": "18:00",
+            "end": "20:00"
+          }
+        ],
+        "wed": [
+          {
+            "start": "18:00",
+            "end": "20:00"
+          }
+        ],
+        "thu": [
+          {
+            "start": "18:00",
+            "end": "20:00"
+          }
+        ],
+        "fri": [
+          {
+            "start": "18:00",
+            "end": "20:00"
+          }
+        ],
+        "sat": [
+          {
+            "start": "10:00",
+            "end": "19:00"
+          }
+        ],
+        "sun": []
       }
     },
     {
+      "id": "s_db111d52",
       "speciality": "General Practitioner",
       "doctor": "Dr.Gaspard NTAZINDA",
       "doctorId": 10,
-      "days": {
-        "mon": "9:00 AM - 6:00 PM",
-        "tue": "9:00 AM - 6:00 PM",
-        "wed": "9:00 AM - 6:00 PM",
-        "thu": "9:00 AM - 5:00 PM",
-        "fri": "9:00 AM - 6:00 PM",
-        "sat": "-"
+      "week": {
+        "mon": [
+          {
+            "start": "09:00",
+            "end": "18:00"
+          }
+        ],
+        "tue": [
+          {
+            "start": "09:00",
+            "end": "18:00"
+          }
+        ],
+        "wed": [
+          {
+            "start": "09:00",
+            "end": "18:00"
+          }
+        ],
+        "thu": [
+          {
+            "start": "09:00",
+            "end": "17:00"
+          }
+        ],
+        "fri": [
+          {
+            "start": "09:00",
+            "end": "18:00"
+          }
+        ],
+        "sat": [],
+        "sun": []
       }
     },
     {
+      "id": "s_70637ff6",
       "speciality": "Dentistry",
       "doctor": "Dr. Lalita ROHILLA",
       "doctorId": 12,
-      "days": {
-        "mon": "8:30 AM - 5:30 PM",
-        "tue": "8:30 AM - 5:30 PM",
-        "wed": "8:30 AM - 5:30 PM",
-        "thu": "8:30 AM - 5:30 PM",
-        "fri": "8:30 AM - 5:30 PM",
-        "sat": "8:30 AM - 5:30 PM"
+      "week": {
+        "mon": [
+          {
+            "start": "08:30",
+            "end": "17:30"
+          }
+        ],
+        "tue": [
+          {
+            "start": "08:30",
+            "end": "17:30"
+          }
+        ],
+        "wed": [
+          {
+            "start": "08:30",
+            "end": "17:30"
+          }
+        ],
+        "thu": [
+          {
+            "start": "08:30",
+            "end": "17:30"
+          }
+        ],
+        "fri": [
+          {
+            "start": "08:30",
+            "end": "17:30"
+          }
+        ],
+        "sat": [
+          {
+            "start": "08:30",
+            "end": "17:30"
+          }
+        ],
+        "sun": []
       }
     },
     {
+      "id": "s_5c382d1a",
       "speciality": "Dentistry",
       "doctor": "Dr. Dheeraj ROHILLA",
       "doctorId": 14,
-      "days": {
-        "mon": "8:30 AM - 1:00 PM",
-        "tue": "8:30 AM - 1:00 PM",
-        "wed": "8:30 AM - 1:00 PM",
-        "thu": "8:30 AM - 1:00 PM",
-        "fri": "-",
-        "sat": "-"
+      "week": {
+        "mon": [
+          {
+            "start": "08:30",
+            "end": "13:00"
+          }
+        ],
+        "tue": [
+          {
+            "start": "08:30",
+            "end": "13:00"
+          }
+        ],
+        "wed": [
+          {
+            "start": "08:30",
+            "end": "13:00"
+          }
+        ],
+        "thu": [
+          {
+            "start": "08:30",
+            "end": "13:00"
+          }
+        ],
+        "fri": [],
+        "sat": [],
+        "sun": []
       }
     },
     {
+      "id": "s_c236e25e",
       "speciality": "Dentistry",
       "doctor": "Dr. Benoît Nyirinkwaya",
       "doctorId": 20,
-      "days": {
-        "mon": "8:00 AM - 5:30 PM",
-        "tue": "8:00 AM - 5:30 PM",
-        "wed": "8:00 AM - 5:30 PM",
-        "thu": "8:00 AM - 5:30 PM",
-        "fri": "8:00 AM - 5:30 PM",
-        "sat": "8:00 AM - 5:30 PM"
+      "week": {
+        "mon": [
+          {
+            "start": "08:00",
+            "end": "17:30"
+          }
+        ],
+        "tue": [
+          {
+            "start": "08:00",
+            "end": "17:30"
+          }
+        ],
+        "wed": [
+          {
+            "start": "08:00",
+            "end": "17:30"
+          }
+        ],
+        "thu": [
+          {
+            "start": "08:00",
+            "end": "17:30"
+          }
+        ],
+        "fri": [
+          {
+            "start": "08:00",
+            "end": "17:30"
+          }
+        ],
+        "sat": [
+          {
+            "start": "08:00",
+            "end": "17:30"
+          }
+        ],
+        "sun": []
       }
     },
     {
+      "id": "s_fc2bdd16",
       "speciality": "Internist Pulmonologist",
       "doctor": "Dr Kabwa Yuma Agneau",
       "doctorId": null,
-      "days": {
-        "mon": "-",
-        "tue": "-",
-        "wed": "8:00 AM - 5:00 PM",
-        "thu": "-",
-        "fri": "8:00 AM - 5:00 PM",
-        "sat": "-"
+      "week": {
+        "mon": [],
+        "tue": [],
+        "wed": [
+          {
+            "start": "08:00",
+            "end": "17:00"
+          }
+        ],
+        "thu": [],
+        "fri": [
+          {
+            "start": "08:00",
+            "end": "17:00"
+          }
+        ],
+        "sat": [],
+        "sun": []
       }
     },
     {
+      "id": "s_1d8d2e9e",
       "speciality": "Gynecology-Obstetrics",
       "doctor": "Dr Alice IGIRANEZA",
       "doctorId": null,
-      "days": {
-        "mon": "-",
-        "tue": "9:00 AM - 6:00 PM",
-        "wed": "-",
-        "thu": "9:00 AM - 6:00 PM",
-        "fri": "-",
-        "sat": "-"
+      "week": {
+        "mon": [],
+        "tue": [
+          {
+            "start": "09:00",
+            "end": "18:00"
+          }
+        ],
+        "wed": [],
+        "thu": [
+          {
+            "start": "09:00",
+            "end": "18:00"
+          }
+        ],
+        "fri": [],
+        "sat": [],
+        "sun": []
       }
     }
-  ]
+  ],
+  "exceptions": []
 }
