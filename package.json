@@ -2,8 +2,16 @@
   "name": "deva-medical-admin",
   "version": "1.0.0",
   "private": true,
-  "description": "Deva Medical Center static site with a protected admin area",
+  "description": "Deva Medical Center website with a WordPress-style admin dashboard",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "build": "node cms/build.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "sanitize-html": "^2.18.2"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

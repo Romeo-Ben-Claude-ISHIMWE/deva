@@ -1,7 +1,12 @@
 # Deva Medical Center website
 
-This is the self-contained website build for Deva Medical Center. References to the previous hosting domain have been removed; navigation and assets now resolve from this site.
+The site is hosted on DigitalOcean App Platform as two components built from this repository:
 
-The site is prepared as a DigitalOcean App Platform static site. Connect this folder to a GitHub repository, choose **Static Site**, and set the site domain to `devamc.com` after updating DNS.
+- **Static site** (`devamc`) – serves the HTML pages, assets and the dashboard files in `admin/`.
+- **Web service** (`admin-service`) – `npm start`, routed at `/api`. It handles sign-in, saving content, uploads and appointment requests.
 
-The archived contact and search forms are presentation-only because the original server API is not part of this package. They should be connected to a new email or form service before being advertised as working submissions.
+Pages are generated from `content/*.json` by `cms/build.js`. Don't edit the generated HTML by hand: it is overwritten on the next save. Edit content in the dashboard, or change the JSON and run `npm run build`.
+
+The booking forms on the home, contact, doctor and department pages post to `/api/appointments`; requests appear under **Appointments** in the dashboard.
+
+See `README-ADMIN.md` for the dashboard and its one-time setup.
