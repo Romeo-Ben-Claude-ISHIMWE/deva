@@ -1,0 +1,288 @@
+{
+  "specialties": [
+    {
+      "id": 5,
+      "name": "Dentistry",
+      "slug": "dentistry"
+    },
+    {
+      "id": 6,
+      "name": "Internal Medicine",
+      "slug": "internal-medicine"
+    },
+    {
+      "id": 7,
+      "name": "General Practitioner",
+      "slug": "general-practitioner"
+    },
+    {
+      "id": 8,
+      "name": "gynecologist and obstetrician",
+      "slug": "gynecologist-and-obstetrician"
+    },
+    {
+      "id": 9,
+      "name": "Pediatrics & Pediatric Cardiology",
+      "slug": "pediatrics-pediatric-cardiology"
+    },
+    {
+      "id": 10,
+      "name": "Gynecology",
+      "slug": "gynecology"
+    }
+  ],
+  "doctors": [
+    {
+      "id": 9,
+      "slug": "dr-aimé-niyonsaba",
+      "name": "Dr. Aimé Niyonsaba",
+      "designation": "Internist and Infectious Diseases",
+      "specialtyId": 6,
+      "photo": "/assets/uploads/media-uploader/51752857162.jpg",
+      "location": "KG 9 AV 519 Street No 6 Nyarutarama, Kigali - Rwanda",
+      "shortDescription": "Dr. Aime Niyonsaba is a highly regarded Internal Medicine and Infectious Disease Specialist at Deva Medical Center. With years of experience in diagnosing, treating, and preventing a wide range of medical conditions, Dr. Niyonsaba is committed to providing compassionate and expert care. His extensive training in internal medicine allows him to offer comprehensive health management to patients",
+      "bio": "<p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">Dr. </span><span style=\"background-color:transparent;color:rgb(0, 0, 0);font-size:16pt;font-family:&quot;Times New Roman&quot;, serif;font-variant-numeric:normal;font-variant-east-asian:normal;font-variant-alternates:normal;font-variant-position:normal;font-variant-emoji:normal;vertical-align:baseline;white-space-collapse:preserve\">Aim</span><span style=\"color:rgb(0, 0, 0);font-size:14pt;font-family:Nunito, sans-serif;font-variant-numeric:normal;font-variant-east-asian:normal;font-variant-alternates:normal;font-variant-position:normal;font-variant-emoji:normal;vertical-align:baseline;white-space-collapse:preserve\">é</span><span style=\"background-color:transparent;color:rgb(0, 0, 0);font-family:&quot;Times New Roman&quot;, serif;font-size:15pt;white-space-collapse:preserve\"> Niyonsaba is a highly regarded Internal Medicine and Infectious Disease Specialist at Deva Medical Center. With years of experience in diagnosing, treating, and preventing a wide range of medical conditions, Dr. Niyonsaba is committed to providing compassionate and expert care. His extensive training in internal medicine allows him to offer comprehensive health management to patients of all ages.</span></p><p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">Dr. Niyonsaba has a special focus on infectious diseases, using the latest treatments and protocols to provide effective care for patients suffering from conditions like HIV/AIDS, tuberculosis, malaria, and other viral and bacterial infections. He works diligently to ensure that each patient receives the most effective and tailored treatment options.</span></p><p><span id=\"docs-internal-guid-36ef770a-7fff-e409-be02-e38ec13c210f\"></span></p><p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">At Deva Medical Center, Dr. Niyonsaba collaborates with a multidisciplinary team of healthcare professionals, ensuring a holistic approach to patient care. His patient-centered approach, combined with his vast knowledge, makes him a trusted healthcare provider in the field of internal medicine and infectious diseases.</span></p>",
+      "bookingPhone": "+250 788 333 111",
+      "metaDescription": "Meet Dr. Ame Niyonsaba, Internal Medicine and Infectious Disease Specialist at Deva Medical Center, offering expert care in the treatment of infectious conditions.",
+      "published": true,
+      "order": 0
+    },
+    {
+      "id": 10,
+      "slug": "dr.gaspard-ntazinda",
+      "name": "Dr.Gaspard Ntazinda",
+      "designation": "General Practitioner",
+      "specialtyId": 7,
+      "photo": "/assets/uploads/media-uploader/31752857162.jpg",
+      "location": "KG 9 AV 519 Street No 6 Nyarutarama, Kigali - Rwanda",
+      "shortDescription": "Dr. Gaspard Ntazinda is a dedicated and compassionate General Practitioner at Deva Medical Center, offering a wide range of medical services to individuals and families. With a commitment to providing high-quality care, Dr. Ntazinda specializes in the diagnosis, treatment, and prevention of common medical conditions, ensuring that each patient receives personalized and comprehensive healthcare. His approach is centered on building strong doctor-patient relationships to foster trust and understanding.",
+      "bio": "<p><b id=\"docs-internal-guid-cd4e2911-7fff-3a9d-477c-6cfe0ace2eb8\" style=\"font-weight:normal\"><br /></b></p><p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">Dr. Gaspard Ntazinda is a dedicated and compassionate General Practitioner at Deva Medical Center, offering a wide range of medical services to individuals and families. With a commitment to providing high-quality care, Dr. Ntazinda specializes in the diagnosis, treatment, and prevention of common medical conditions, ensuring that each patient receives personalized and comprehensive healthcare. His approach is centered on building strong doctor-patient relationships to foster trust and understanding.</span></p><p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">Dr. Ntazinda is experienced in handling a variety of health concerns, including chronic illness management, acute conditions, preventive care, and health screenings. He is dedicated to promoting overall well-being and supporting patients in achieving and maintaining their health goals. His expertise covers everything from routine check-ups to urgent care, providing immediate and effective solutions to health issues.</span></p><p></p><p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">At Deva Medical Center, Dr. Ntazinda works closely with a team of specialists to provide holistic care for patients of all ages. Whether it’s a minor illness, health screening, or advice on lifestyle changes, he ensures that every patient receives the best possible care in a welcoming and professional environment.</span></p><div><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\"><br /></span></div>",
+      "bookingPhone": "+250 788 333 111",
+      "metaDescription": "Meet Dr. Gaspard Ntazinda, General Practitioner at Deva Medical Center, offering expert care in routine check-ups, chronic illness management, and overall health.",
+      "published": true,
+      "order": 1
+    },
+    {
+      "id": 12,
+      "slug": "dr.-lalita-rohilla",
+      "name": "Dr. Lalita ROHILLA",
+      "designation": "Dental Surgeon",
+      "specialtyId": 5,
+      "photo": "/assets/uploads/media-uploader/81752857163.jpg",
+      "location": "KG 9 AV 519 Street No 6 Nyarutarama, Kigali - Rwanda",
+      "shortDescription": "Dr. Lalita Rohilla is a dedicated and skilled Dental Specialist at Deva Medical Center, known for her expertise in providing comprehensive dental care to patients of all ages. With years of experience in the field, Dr. Rohilla is passionate about ensuring optimal oral health through preventive, restorative, and cosmetic treatments. Her goal is to make every visit a positive experience for her patients, delivering results that improve both health and confidence.",
+      "bio": "<p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">Dr. Lalita Rohilla is a dedicated and skilled Dental Specialist at Deva Medical Center, known for her expertise in providing comprehensive dental care to patients of all ages. With years of experience in the field, Dr. Rohilla is passionate about ensuring optimal oral health through preventive, restorative, and cosmetic treatments. Her goal is to make every visit a positive experience for her patients, delivering results that improve both health and confidence.</span></p><p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">Dr. Rohilla specializes in a wide range of dental procedures, including general dentistry, teeth whitening, fillings, veneers, and dental implants. She uses the latest dental technologies and techniques to provide safe, effective, and long-lasting solutions to her patients. Whether you need a routine check-up or a more advanced procedure, Dr. Rohilla offers personalized care tailored to your specific needs.</span></p><p><span id=\"docs-internal-guid-295780a7-7fff-64ea-a75e-492b44d72994\"></span></p><p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">At Deva Medical Center, Dr. Rohilla works closely with an experienced team of dental professionals, ensuring that patients receive high-quality treatment in a comfortable and welcoming environment. Her compassionate approach, combined with her expertise, makes her one of the most trusted dental specialists in the region.</span></p>",
+      "bookingPhone": "+250 788 333 111",
+      "metaDescription": "Meet Dr. Lalita Rohilla, Dental Specialist at Deva Medical Center, offering expert care in general dentistry, cosmetic treatments, and advanced dental procedures.",
+      "published": true,
+      "order": 2
+    },
+    {
+      "id": 13,
+      "slug": "prof.-dr.-diomede-ntasumbumuyange",
+      "name": "Prof. Dr. Diomède Ntasumbumuyange",
+      "designation": "Gynecologist",
+      "specialtyId": 10,
+      "photo": "/assets/uploads/media-uploader/11774978863.jpg",
+      "location": "KG 9 AV 519 Street No 6 Nyarutarama, Kigali - Rwanda",
+      "shortDescription": "Prof. Dr. Diomede Ntasumbumuyange is a highly esteemed Gynecologist at Deva Medical Center, with extensive experience in the diagnosis, treatment, and management of a wide range of women’s health conditions. As a renowned expert in his field, Prof. Dr. Ntasumbumuyange is dedicated to providing exceptional care for women of all ages, from routine gynecological check-ups to advanced reproductive health treatments. His patient-centered approach ensures that every woman receives the highest standard of care tailored to her unique needs.",
+      "bio": "<p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">Prof. Dr. <span style=\"color:rgb(0, 29, 53);font-family:&quot;Google Sans&quot;, Arial, sans-serif;font-size:18px;white-space-collapse:collapse\">Diomède</span> Ntasumbumuyange is a highly esteemed Gynecologist at Deva Medical Center, with extensive experience in the diagnosis, treatment, and management of a wide range of women’s health conditions. As a renowned expert in his field, Prof. Dr. </span><span style=\"color:rgb(0, 29, 53);font-family:&quot;Google Sans&quot;, Arial, sans-serif;font-size:18px\">Diomède</span><span style=\"background-color:transparent;color:rgb(0, 0, 0);font-family:&quot;Times New Roman&quot;, serif;font-size:15pt;white-space-collapse:preserve\"> is dedicated to providing exceptional care for women of all ages, from routine gynecological check-ups to advanced reproductive health treatments. His patient-centered approach ensures that every woman receives the highest standard of care tailored to her unique needs.</span></p><p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">Prof. Dr. </span><span style=\"color:rgb(0, 29, 53);font-family:&quot;Google Sans&quot;, Arial, sans-serif;font-size:18px\">Diomède </span><span style=\"background-color:transparent;color:rgb(0, 0, 0);font-family:&quot;Times New Roman&quot;, serif;font-size:15pt;white-space-collapse:preserve\">specializes in a wide range of gynecological services, including prenatal and postnatal care, family planning, treatment of menstrual disorders, and management of complex gynecological conditions such as infertility, fibroids, and endometriosis. His expertise also extends to menopausal care, ensuring women navigate this stage of life with proper guidance and support.</span></p><p><span id=\"docs-internal-guid-30dc64b5-7fff-7ca4-995d-d0c061ded391\"></span></p><p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">At Deva Medical Center, Prof. Dr. </span><span style=\"color:rgb(0, 29, 53);font-family:&quot;Google Sans&quot;, Arial, sans-serif;font-size:18px\">Diomède</span><span style=\"background-color:transparent;color:rgb(0, 0, 0);font-family:&quot;Times New Roman&quot;, serif;font-size:15pt;white-space-collapse:preserve\"> works alongside a multidisciplinary team, offering comprehensive healthcare solutions in a caring and compassionate environment. He is committed to empowering women to take charge of their reproductive health and overall well-being through evidence-based treatments and a holistic approach.</span></p>",
+      "bookingPhone": "+250 788 333 111",
+      "metaDescription": "Meet Prof. Dr. Diomede Ntasumbumuyange, Gynecologist at Deva Medical Center, offering expert care in prenatal care, menstrual disorders, and women’s reproductive health.",
+      "published": true,
+      "order": 3
+    },
+    {
+      "id": 14,
+      "slug": "dr.-dheeraj-rohilla",
+      "name": "Dr. Dheeraj Rohilla",
+      "designation": "Dental Surgeon",
+      "specialtyId": 5,
+      "photo": "/assets/uploads/media-uploader/21774978864.jpg",
+      "location": "KG 9 AV 519 Street No 6 Nyarutarama, Kigali - Rwanda",
+      "shortDescription": "Dr. Dheeraj Rohilla is a highly skilled and experienced dental specialist at Deva Medical Center, committed to providing exceptional dental care to patients of all ages. With a passion for delivering personalized treatments, Dr. Rohilla is known for his expertise in general dentistry, orthodontics, cosmetic procedures, and more. His goal is to ensure that every patient leaves with a healthier, brighter smile.",
+      "bio": "<h3 style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">Dr. Dheeraj Rohilla is a highly skilled and experienced dental specialist at Deva Medical Center, committed to providing exceptional dental care to patients of all ages. With a passion for delivering personalized treatments, Dr. Rohilla is known for his expertise in general dentistry, orthodontics, cosmetic procedures, and more. His goal is to ensure that every patient leaves with a healthier, brighter smile.<br /></span><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">Dr. Rohilla has received extensive training in the latest dental technologies and techniques, allowing him to offer innovative solutions tailored to each patient’s unique needs. Whether it’s preventive care, restorative treatments, or cosmetic enhancements, he ensures a comfortable and compassionate approach, making every visit a positive experience.<br /></span><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">At Deva Medical Center, Dr. Rohilla works closely with a dedicated team of professionals to provide comprehensive dental care. His commitment to excellence has earned him a reputation as one of the top dental specialists, and he continuously strives to help patients achieve optimal oral health and confidence in their smiles.</span></h3><p><span id=\"docs-internal-guid-495a2145-7fff-afd7-aabd-eef7aa275a1d\"></span></p>",
+      "bookingPhone": "+250 788 333 111",
+      "metaDescription": "Discover Dr. Dheeraj Rohilla, a skilled dental specialist at Deva Medical Center, offering expert care in general dentistry, orthodontics, and cosmetic treatments.",
+      "published": true,
+      "order": 4
+    },
+    {
+      "id": 16,
+      "slug": "prof.dr.-joseph-mucumbitsi",
+      "name": "Prof.Dr. Joseph MUCUMBITSI",
+      "designation": "Pediatric Cardiologist",
+      "specialtyId": 9,
+      "photo": "/assets/uploads/media-uploader/31774978864.jpg",
+      "location": "KG 9 AV 519 Street No 6 Nyarutarama, Kigali - Rwanda",
+      "shortDescription": "Prof. Dr. Joseph Mucumbitsi—a pioneer of pediatric cardiology in Rwanda and former head of cardiology at the University Teaching Hospital of Kigali—now brings his three decades of expertise to Deva Medical Center, where he heads the Pediatric Cardiology service. A founding member of the Rwanda Heart Foundation, he couples hands‑on care for children with congenital and acquired heart disease with a strong commitment to research, early‑screening advocacy, and clinician training. Through international collaborations and local outreach programs, Prof. Dr. Mucumbitsi is helping Deva Medical Center set new standards in cardiovascular care for patients across Rwanda and the wider region.",
+      "bio": "<p><span id=\"docs-internal-guid-85641234-7fff-6714-1172-8faf38162529\"></span></p><p dir=\"ltr\" style=\"line-height:1.38;margin-top:0pt;margin-bottom:0pt\"><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">Prof. Dr. Joseph Mucumbitsi—a pioneer of pediatric cardiology in Rwanda and former head of cardiology at the University Teaching Hospital of Kigali—now brings his three decades of expertise to Deva Medical Center, where he heads the Pediatric Cardiology service. A founding member of the Rwanda Heart Foundation, he couples hands‑on care for children with congenital and acquired heart disease with a strong commitment to research, early‑screening advocacy, and clinician training. Through international collaborations and local outreach programs, Prof. Dr. Mucumbitsi is helping Deva Medical Center set new standards in cardiovascular care for young patients across Rwanda and the wider region.</span></p>",
+      "bookingPhone": "+250 788 333 111",
+      "metaDescription": "",
+      "published": true,
+      "order": 5
+    },
+    {
+      "id": 19,
+      "slug": "dr.odile-murekatete",
+      "name": "Dr. Odile MUREKATETE",
+      "designation": "Gynecologist - obstetrician & Gynecological Oncologist",
+      "specialtyId": 8,
+      "photo": "/assets/uploads/media-uploader/untitled-design-251774514597.png",
+      "location": "KG 9 AV 519 Street No 6 Nyarutarama, Kigali - Rwanda",
+      "shortDescription": "Dr Odile Murekatete is a Gynecologist–Obstetrician and Gynecological Oncologist at Deva Medical Center, providing comprehensive and personalized care in Obstetrics and Gynecology condition , including the management of complex conditions such as gynecological cancers. She is committed to compassionate, patient-centered care, emphasizing prevention, early detection, and patient education to support informed health decisions.",
+      "bio": "<p><span id=\"docs-internal-guid-47e01694-7fff-4ada-f560-21dfd1e1d6ca\"></span></p><p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span id=\"docs-internal-guid-96006449-7fff-0f81-f71b-ef57c3114e7c\"><br /></span></p><p dir=\"ltr\" style=\"line-height:1.38;margin-top:0pt;margin-bottom:0pt\"><span style=\"font-size:12pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">Dr Odile Murekatete is a highly skilled Gynecologist–Obstetrician and Gynecological Oncologist at Deva Medical Center, where she provides comprehensive care for women personalized in Obstetrics and Gynecology condition. With expertise spanning routine gynecological consultations, prenatal and postnatal care, and the diagnosis and management of complex gynecological conditions, including cancers, she is committed to delivering personalized and compassionate treatment. Dr Murekatete combines advanced medical knowledge with a patient-centered approach, ensuring that each woman receives attentive care tailored to her unique needs. She is dedicated to promoting women’s health through early detection, preventive care, and clear patient education, empowering her patients to make informed decisions. Her professionalism, empathy, and commitment to excellence make her a valued and trusted member of the Deva Medical Center team.</span></p>",
+      "bookingPhone": "+250 788 333 111",
+      "metaDescription": "",
+      "published": true,
+      "order": 6
+    },
+    {
+      "id": 20,
+      "slug": "dr.-benoît-nyirinkwaya",
+      "name": "Dr. Benoît Nyirinkwaya",
+      "designation": "Dental Surgeon",
+      "specialtyId": 5,
+      "photo": "/assets/uploads/media-uploader/71752857163.jpg",
+      "location": "KG 9 AV 519 Street No 6 Nyarutarama, Kigali - Rwanda",
+      "shortDescription": "Dr Benoît Nyirinkwaya is a dedicated dental surgeon at Deva Medical Center, where he provides comprehensive oral-health care to patients of all ages. Known for his gentle chairside manner and meticulous technical skill, Dr Nyirinkwaya covers the full spectrum of dentistry—from routine examinations and preventive cleanings to restorative procedures, implants, and cosmetic treatments. He stays current with modern techniques and materials, ensuring that every intervention is both effective and aesthetically pleasing.",
+      "bio": "<p><span id=\"docs-internal-guid-47e01694-7fff-4ada-f560-21dfd1e1d6ca\"></span></p><p dir=\"ltr\" style=\"line-height:1.38;margin-top:0pt;margin-bottom:0pt\"><span style=\"font-size:15pt;font-family:'Times New Roman',serif;color:#000000;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">Dr Benoît Nyirinkwaya is a dedicated dental surgeon at Deva Medical Center, where he provides comprehensive oral-health care to patients of all ages. Known for his gentle chairside manner and meticulous technical skill, Dr Nyirinkwaya covers the full spectrum of dentistry—from routine examinations and preventive cleanings to restorative procedures, implants, and cosmetic treatments. He stays current with modern techniques and materials, ensuring that every intervention is both effective and aesthetically pleasing. Committed to patient education, he takes time to explain each diagnosis and treatment option, empowering individuals to make informed decisions about their oral health. Dr Nyirinkwaya’s blend of professionalism, precision, and compassionate care makes him a trusted member of the Deva Medical Center team.</span></p>",
+      "bookingPhone": "+250 788 333 111",
+      "metaDescription": "",
+      "published": true,
+      "order": 7
+    }
+  ],
+  "schedule": [
+    {
+      "speciality": "Gynecology - Obstetrics and Gynecological Oncologist",
+      "doctor": "Dr. Odile MUREKATETE",
+      "doctorId": 19,
+      "days": {
+        "mon": "-",
+        "tue": "-",
+        "wed": "9:00 AM - 6:00 PM",
+        "thu": "-",
+        "fri": "1:00 PM - 6:00 PM",
+        "sat": "9:00 AM - 6:00 PM"
+      }
+    },
+    {
+      "speciality": "Gynecology - Obstetrics",
+      "doctor": "Prof.Dr Diomède NTASUMBUMUYANGE",
+      "doctorId": 13,
+      "days": {
+        "mon": "-",
+        "tue": "-",
+        "wed": "-",
+        "thu": "-",
+        "fri": "-",
+        "sat": "-"
+      }
+    },
+    {
+      "speciality": "Pediatrics Cardiologist",
+      "doctor": "Prof. Dr Joseph MUCUMBITSI",
+      "doctorId": 16,
+      "days": {
+        "mon": "10:30 AM - 2:30 PM",
+        "tue": "10:30 AM - 2:30 PM",
+        "wed": "10:30 AM - 2:30 PM",
+        "thu": "10:30 AM - 2:30 PM",
+        "fri": "10:30 AM - 2:30 PM",
+        "sat": "10:30 AM - 2:30 PM"
+      }
+    },
+    {
+      "speciality": "Internal Medicine",
+      "doctor": "Dr. Aimé NIYONSABA",
+      "doctorId": 9,
+      "days": {
+        "mon": "6:00 PM - 8:00 PM",
+        "tue": "6:00 PM - 8:00 PM",
+        "wed": "6:00 PM - 8:00 PM",
+        "thu": "6:00 PM - 8:00 PM",
+        "fri": "6:00 PM - 8:00 PM",
+        "sat": "10:00 AM - 7:00 PM"
+      }
+    },
+    {
+      "speciality": "General Practitioner",
+      "doctor": "Dr.Gaspard NTAZINDA",
+      "doctorId": 10,
+      "days": {
+        "mon": "9:00 AM - 6:00 PM",
+        "tue": "9:00 AM - 6:00 PM",
+        "wed": "9:00 AM - 6:00 PM",
+        "thu": "9:00 AM - 5:00 PM",
+        "fri": "9:00 AM - 6:00 PM",
+        "sat": "-"
+      }
+    },
+    {
+      "speciality": "Dentistry",
+      "doctor": "Dr. Lalita ROHILLA",
+      "doctorId": 12,
+      "days": {
+        "mon": "8:30 AM - 5:30 PM",
+        "tue": "8:30 AM - 5:30 PM",
+        "wed": "8:30 AM - 5:30 PM",
+        "thu": "8:30 AM - 5:30 PM",
+        "fri": "8:30 AM - 5:30 PM",
+        "sat": "8:30 AM - 5:30 PM"
+      }
+    },
+    {
+      "speciality": "Dentistry",
+      "doctor": "Dr. Dheeraj ROHILLA",
+      "doctorId": 14,
+      "days": {
+        "mon": "8:30 AM - 1:00 PM",
+        "tue": "8:30 AM - 1:00 PM",
+        "wed": "8:30 AM - 1:00 PM",
+        "thu": "8:30 AM - 1:00 PM",
+        "fri": "-",
+        "sat": "-"
+      }
+    },
+    {
+      "speciality": "Dentistry",
+      "doctor": "Dr. Benoît Nyirinkwaya",
+      "doctorId": 20,
+      "days": {
+        "mon": "8:00 AM - 5:30 PM",
+        "tue": "8:00 AM - 5:30 PM",
+        "wed": "8:00 AM - 5:30 PM",
+        "thu": "8:00 AM - 5:30 PM",
+        "fri": "8:00 AM - 5:30 PM",
+        "sat": "8:00 AM - 5:30 PM"
+      }
+    },
+    {
+      "speciality": "Internist Pulmonologist",
+      "doctor": "Dr Kabwa Yuma Agneau",
+      "doctorId": null,
+      "days": {
+        "mon": "-",
+        "tue": "-",
+        "wed": "8:00 AM - 5:00 PM",
+        "thu": "-",
+        "fri": "8:00 AM - 5:00 PM",
+        "sat": "-"
+      }
+    },
+    {
+      "speciality": "Gynecology-Obstetrics",
+      "doctor": "Dr Alice IGIRANEZA",
+      "doctorId": null,
+      "days": {
+        "mon": "-",
+        "tue": "9:00 AM - 6:00 PM",
+        "wed": "-",
+        "thu": "9:00 AM - 6:00 PM",
+        "fri": "-",
+        "sat": "-"
+      }
+    }
+  ]
+}

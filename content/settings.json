@@ -1,0 +1,100 @@
+{
+  "siteName": "Deva Medical Center",
+  "tagline": "Your health, our mission.",
+  "logo": "/assets/uploads/media-uploader/deva-11753282247.png",
+  "favicon": "/assets/uploads/media-uploader/heading1753627291.png",
+  "breadcrumbImage": "/assets/uploads/media-uploader/untitled-design-101753095313.jpg",
+  "phone": "+250 788 333 111",
+  "otherPhone": "07883335555",
+  "whatsapp": "250788333111",
+  "whatsappMessage": "Welcome to Deva Medical Center, how can we help you?",
+  "email": "info@devamc.com",
+  "addressLines": [
+    "KG 9 AV 519",
+    "Street No 6 Nyarutarama",
+    "Kigali-Rwanda"
+  ],
+  "openingHours": [
+    "MON - SAT",
+    "08:30AM - 08:00PM"
+  ],
+  "social": [
+    {
+      "network": "facebook",
+      "url": "https://www.facebook.com/devamedicalcenter"
+    },
+    {
+      "network": "instagram",
+      "url": "https://www.instagram.com/devamedicalcenter/"
+    },
+    {
+      "network": "linkedin",
+      "url": "https://www.linkedin.com/in/devamc/"
+    },
+    {
+      "network": "x",
+      "url": "https://x.com/DevaCenter"
+    }
+  ],
+  "footerAbout": "Deva Medical Center, established in Kigali in 2015 through a Canadian-Rwandan partnership, is a private clinic offering high-quality outpatient care to local and international patients.",
+  "copyright": "All rights reserved by Deva Medical Center",
+  "seo": {
+    "title": "Deva - Medical Center",
+    "ogTitle": "Deva Medical Center",
+    "description": "Deva Medical Center offers quality healthcare services in Kigali, Rwanda — including pediatrics, gynecology, dentistry, and more. Your health, our mission.",
+    "ogImage": "/assets/uploads/media-uploader/logo1753084956.png"
+  },
+  "analyticsId": "UA-173946136-1",
+  "insurances": [],
+  "menu": [
+    {
+      "label": "Home",
+      "url": "/",
+      "icon": "fas fa-home"
+    },
+    {
+      "label": "About Deva",
+      "url": "",
+      "children": [
+        {
+          "label": "Know the Clinic",
+          "url": "/clinic"
+        },
+        {
+          "label": "Image Gallery",
+          "url": "/image-gallery"
+        },
+        {
+          "label": "Videos Gallery",
+          "url": "/video-gallery"
+        }
+      ]
+    },
+    {
+      "label": "Departments",
+      "url": "/departments"
+    },
+    {
+      "label": "Doctors",
+      "url": "/doctors"
+    },
+    {
+      "label": "Beauty & Luxury",
+      "url": "",
+      "children": [
+        {
+          "label": "Hair Transplantation",
+          "url": "/hair-transplantation"
+        }
+      ]
+    },
+    {
+      "label": "Blog",
+      "url": "/blog"
+    },
+    {
+      "label": "Contact",
+      "url": "/contact"
+    }
+  ]
+}

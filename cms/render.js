@@ -1,0 +1,432 @@
+'use strict';
+// Turns the content/*.json files into the static HTML pages of devamc.com.
+// renderSite() is pure: it takes content and returns { 'path/index.html': html }.
+const fs = require('fs');
+const path = require('path');
+
+const SITE_URL = 'https://devamc.com';
+const LAYOUT = fs.readFileSync(path.join(__dirname, 'layout.html'), 'utf8');
+const DAYS = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday']];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const SOCIAL_ICONS = { facebook: 'fab fa-facebook', instagram: 'fab fa-instagram', linkedin: 'fab fa-linkedin', x: 'fab fa-twitter-square', twitter: 'fab fa-twitter-square', youtube: 'fab fa-youtube', tiktok: 'fab fa-tiktok' };
+const SOCIAL_NAMES = { facebook: 'Facebook', instagram: 'Instagram', linkedin: 'LinkedIn', x: 'Twitter (X)', twitter: 'Twitter (X)', youtube: 'YouTube', tiktok: 'TikTok' };
+const POSTS_PER_PAGE = 10;
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+const href = (url) => esc(encodeURI(decodeURISafe(url || '')));
+function decodeURISafe(value) { try { return decodeURI(value); } catch { return value; } }
+const words = (text, n) => { const w = String(text || '').trim().split(/\s+/); return w.length > n ? `${w.slice(0, n).join(' ')}...` : w.join(' '); };
+function parseDate(iso) { const [y, m, d] = String(iso || '').split('-').map(Number); return { y, m: (m || 1) - 1, d: d || 1 }; }
+const fmtLong = (iso) => { const { y, m, d } = parseDate(iso); return `${String(d).padStart(2, '0')} ${MONTHS[m]} ${y}`; };
+const fmtShort = (iso) => { const { y, m, d } = parseDate(iso); return `${String(d).padStart(2, '0')} ${MONTHS[m]} ${String(y).slice(2)}`; };
+const telHref = (phone) => `tel:${String(phone || '').replace(/[^\d+]/g, '')}`;
+const doctorUrl = (d) => `/doctors/${d.slug}/${d.id}`;
+const specialtyUrl = (s) => `/doctors-category/${s.id}/${s.slug}`;
+const postUrl = (p) => `/blog/${p.slug}`;
+const categoryUrl = (c) => `/blog-category/${c.id}/${c.slug}`;
+const departmentUrl = (d) => `/departments/${d.slug}`;
+const fileFor = (url) => `${url.replace(/^\/+|\/+$/g, '')}${url === '/' ? '' : '/'}index.html`.replace(/^\//, '');
+
+function whatsappUrl(settings) {
+  const number = String(settings.whatsapp || '').replace(/\D/g, '');
+  if (!number) return '';
+  return `https://wa.me/${number}${settings.whatsappMessage ? `?text=${encodeURIComponent(settings.whatsappMessage)}` : ''}`;
+}
+
+// ------------------------------------------------------------------ shared chrome
+function topBar(s) {
+  const icons = (s.social || []).filter((x) => x.url).map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="${esc(SOCIAL_NAMES[x.network] || x.network)}"><i class="${SOCIAL_ICONS[x.network] || 'fas fa-link'}"></i></a></li>`);
+  const wa = whatsappUrl(s);
+  if (wa) icons.push(`<li><a href="${esc(wa)}" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fab fa-whatsapp"></i></a></li>`);
+  return `<div class="top-bar-area header-variant-10"><div class="container"><div class="row"><div class="col-lg-12"><div class="top-bar-inner">
+<div class="left-content"><ul class="social-icons">${icons.join('')}</ul></div>
+<div class="right-content"><ul><li><div class="btn-wrapper"><a class="boxed-btn reverse-color" href="/contact">Book Appointment</a></div></li></ul></div>
+</div></div></div></div></div>`;
+}
+
+function isCurrent(url, currentUrl) {
+  if (!url || !currentUrl) return false;
+  if (url === '/') return currentUrl === '/';
+  return currentUrl === url || currentUrl.startsWith(`${url}/`) || (url === '/doctors' && currentUrl.startsWith('/doctors-category/')) || (url === '/blog' && /^\/blog-(category|tags)\//.test(currentUrl));
+}
+
+function menu(items, currentUrl) {
+  return (items || []).map((item) => {
+    const icon = item.icon ? `<i class="${esc(item.icon)}"></i> ` : '';
+    if (item.children && item.children.length) {
+      const active = item.children.some((c) => isCurrent(c.url, currentUrl)) ? ' current-menu-item' : '';
+      return `<li class="menu-item-has-children${active}"><a${item.url ? ` href="${href(item.url)}"` : ''}>${icon}${esc(item.label)}</a><ul class="sub-menu">${item.children.map((c) => `<li><a href="${href(c.url)}">${esc(c.label)}</a></li>`).join('')}</ul></li>`;
+    }
+    return `<li${isCurrent(item.url, currentUrl) ? ' class="current-menu-item"' : ''}><a href="${href(item.url || '/')}">${icon}${esc(item.label)}</a></li>`;
+  }).join('');
+}
+
+function header(s, isHome, currentUrl) {
+  const cls = isHome ? 'header-style-03 header-variant-10' : 'header-style-01 navbar-variant-01';
+  const items = menu(s.menu, currentUrl);
+  return `<div class="${cls}"><nav class="navbar navbar-area navbar-expand-lg${isHome ? '' : ' nav-style-01'}"><div class="container nav-container">
+<div class="responsive-mobile-menu"><div class="logo-wrapper"><a class="logo" href="/"><img alt="${esc(s.siteName)}" src="${href(s.logo)}"/></a></div>
+<button aria-expanded="false" aria-label="Toggle navigation" class="navbar-toggler" data-target="#bizcoxx_main_menu" data-toggle="collapse" type="button"><span class="navbar-toggler-icon"></span></button></div>
+<div class="collapse navbar-collapse" id="bizcoxx_main_menu">${isHome ? `<ul class="navbar-nav" style="font-size:40px;">${items}</ul>` : `<ul class="navbar-nav"><span style="font-size:30px;">${items}</span></ul>`}</div>
+<div class="nav-right-content"><div class="icon-part"><ul></ul></div></div>
+</div></nav></div>`;
+}
+
+function breadcrumb(s, title, trail) {
+  const crumbs = [['Home', '/'], ...trail].map(([label, url]) => (url
+    ? `<li style="font-size:28px;"><a href="${href(url)}">${esc(label)}</a></li>`
+    : `<li style="font-size:28px;">${esc(label)}</li>`)).join('');
+  return `<section class="breadcrumb-area breadcrumb-bg navbar-variant-01" style="background-image: url(${href(s.breadcrumbImage)});"><div class="container"><div class="row"><div class="col-lg-12"><div class="breadcrumb-inner">
+<h1 class="page-title">${esc(title)}</h1><ul class="page-list"><div>${crumbs}<li style="font-size:28px;">${esc(title)}</li></div></ul>
+</div></div></div></div></section>`;
+}
+
+function recentPostItems(posts, n) {
+  return posts.slice(0, n).map((p) => `<li class="single-recent-post-item"><div class="thumb"><img alt="" src="${href(p.image)}"/></div><div class="content"><h4 class="title"><a href="${href(postUrl(p))}">${esc(p.title)}</a></h4><span class="time"><i class="far fa-calendar-alt"></i> ${fmtLong(p.date)}</span></div></li>`).join('');
+}
+
+function footer(s, posts, year) {
+  const social = (s.social || []).filter((x) => x.url).map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(SOCIAL_NAMES[x.network] || x.network)}</a></li>`).join('');
+  return `<footer class="footer-area home-variant-10"><div class="footer-top padding-top-90 padding-bottom-65"><div class="container"><div class="row">
+<div class="col-lg-3 col-md-6"><div class="footer-widget widget"><div class="about_us_widget style-01"><img alt="${esc(s.siteName)}" class="footer-logo" src="${href(s.logo)}"/><p>${esc(s.footerAbout)}</p></div></div></div>
+<div class="col-lg-3 col-md-6"><div class="footer-widget widget"><h4 class="widget-title style-01">Recent Posts</h4><ul class="recent_post_item">${recentPostItems(posts, 2)}</ul></div></div>
+<div class="col-lg-3 col-md-6"><div class="footer-widget widget"><div class="sidebars-single-content"><h4 class="widget-title">Contact info</h4><ul class="contact_info_list">
+<li class="single-info-item"><div class="icon"><i class="fa fa-home"></i></div><div class="details">${esc((s.addressLines || []).join(' '))}</div></li>
+<li class="single-info-item"><div class="icon"><i class="fa fa-phone"></i></div><div class="details"><a href="${telHref(s.phone)}">${esc(s.phone)}</a></div></li>
+<li class="single-info-item"><div class="icon"><i class="fas fa-envelope-open"></i></div><div class="details"><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></div></li>
+</ul></div></div></div>
+<div class="col-lg-3 col-md-6"><div class="footer-widget widget widget_nav_menu"><h4 class="widget-title">Follow Us</h4><ul>${social}</ul></div></div>
+</div></div></div>
+<div class="copyright-area copyright-bg"><div class="container"><div class="row"><div class="col-lg-12"><div class="copyright-item"><div class="copyright-area-inner">&copy; ${year} ${esc(s.copyright)}</div></div></div></div></div></div>
+</footer>`;
+}
+
+function widgets(s) {
+  const options = {};
+  if (s.whatsapp) options.whatsapp = `+${String(s.whatsapp).replace(/\D/g, '')}`;
+  if (s.phone) options.call = s.phone;
+  if (!Object.keys(options).length) return '';
+  Object.assign(options, { call_to_action: 'Chat with us', button_color: '#2da658', position: 'right', order: 'whatsapp,call' });
+  return `<script>(function(){var options=${JSON.stringify(options)};var proto='https:',host='getbutton.io',url=proto+'//static.'+host;var s=document.createElement('script');s.async=true;s.src=url+'/widget-send-button/js/init.js';s.onload=function(){WhWidgetSendButton.init(host,proto,options);};var x=document.getElementsByTagName('script')[0];x.parentNode.insertBefore(s,x);})();</script>`;
+}
+
+function analytics(s) {
+  const id = String(s.analyticsId || '').trim();
+  if (!/^[A-Z]{1,3}-[A-Z0-9-]+$/i.test(id)) return '';
+  return `<script async src="https://www.googletagmanager.com/gtag/js?id=${esc(id)}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(id)});</script>`;
+}
+
+function page(ctx, { url, title, description, image, isHome = false, crumbs = null, main, scripts = '' }) {
+  const s = ctx.settings;
+  const fullTitle = isHome ? (s.seo?.title || s.siteName) : `${title} - Deva`;
+  const desc = description || s.seo?.description || '';
+  const ogImage = image || s.seo?.ogImage || s.logo;
+  const head = [
+    `<title>${esc(fullTitle)}</title>`,
+    `<meta name="description" content="${esc(desc)}"/>`,
+    `<link rel="canonical" href="${esc(SITE_URL + encodeURI(url))}"/>`,
+    `<link rel="icon" type="image/png" href="${href(s.favicon)}"/>`,
+    `<meta property="og:type" content="${isHome ? 'website' : 'article'}"/>`,
+    `<meta property="og:title" content="${esc(isHome ? (s.seo?.ogTitle || s.siteName) : title)}"/>`,
+    `<meta property="og:description" content="${esc(desc)}"/>`,
+    `<meta property="og:url" content="${esc(SITE_URL + encodeURI(url))}"/>`,
+    `<meta property="og:image" content="${esc(/^https?:/.test(ogImage) ? ogImage : SITE_URL + encodeURI(ogImage || ''))}"/>`,
+  ].join('\n');
+  const parts = {
+    ANALYTICS: analytics(s),
+    WIDGETS: widgets(s),
+    HEAD: head,
+    TOPBAR: topBar(s),
+    HEADER: header(s, isHome, url),
+    BREADCRUMB: crumbs ? breadcrumb(s, title, crumbs) : '',
+    MAIN: main,
+    FOOTER: footer(s, ctx.posts, ctx.year),
+    SCRIPTS: scripts,
+  };
+  return LAYOUT.replace(/\{\{([A-Z_]+)\}\}/g, (m, key) => (key in parts ? parts[key] : m));
+}
+
+// ------------------------------------------------------------------ forms
+function appointmentForm(ctx, { title, doctorId = '', department = '', compact = false, buttonLabel = 'Make an Appointment' }) {
+  const options = ctx.doctors.map((d) => `<option value="${d.id}"${String(d.id) === String(doctorId) ? ' selected' : ''}>${esc(d.name)} — ${esc(d.designation)}</option>`).join('');
+  const row = (field) => `<div class="form-group">${field}</div>`;
+  return `<form class="contact-page-form deva-appointment-form" novalidate>
+${title ? `<h3 class="title">${esc(title)}</h3>` : ''}
+<div class="deva-form-message" role="status" aria-live="polite"></div>
+<input type="hidden" name="department" value="${esc(department)}"/>
+<div class="deva-hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"/></label></div>
+${row('<input class="form-control" name="name" placeholder="Your Name" required maxlength="120" type="text" autocomplete="name"/>')}
+${row('<input class="form-control" name="phone" placeholder="Your Phone" required maxlength="40" type="tel" autocomplete="tel"/>')}
+${row('<input class="form-control" name="email" placeholder="Your Email (optional)" maxlength="160" type="email" autocomplete="email"/>')}
+${compact ? '' : row(`<select class="form-control" name="doctorId"><option value="">Any doctor / not sure</option>${options}</select>`)}
+${compact ? '' : row('<input class="form-control" name="preferredDate" type="date" aria-label="Preferred date"/>')}
+<div class="form-group textarea"><textarea class="form-control" name="message" placeholder="How can we help?" rows="${compact ? 5 : 6}" maxlength="2000"></textarea></div>
+<div class="btn-wrapper"><button class="boxed-btn lawyer-page" type="submit">${esc(buttonLabel)}</button></div>
+</form>`;
+}
+
+// ------------------------------------------------------------------ cards
+function doctorCard(ctx, d, homeVariant) {
+  const sp = ctx.specialtyById.get(d.specialtyId);
+  const catLink = sp ? `<a href="${href(specialtyUrl(sp))}">${homeVariant ? '' : esc(sp.name)}</a>` : '';
+  const card = `<div class="appointment-single-item${homeVariant ? ' lawyyer-home' : ''}"><div class="thumb" style="background-image: url(${href(d.photo)});"><div class="cat">${catLink}</div></div>
+<div class="content"><span class="designation">${esc(d.designation)}</span><a href="${href(doctorUrl(d))}"><h4 class="title">${esc(d.name)}</h4></a>
+<span class="location"><i class="fas fa-map-marker-alt"></i>${esc(d.location)}</span><p>${esc(words(d.shortDescription, 10))}</p>
+<div class="btn-wrapper"><a class="boxed-btn" href="${href(doctorUrl(d))}"${homeVariant ? ' style="color:#2da658"' : ''}>Book Now${homeVariant ? ' <i class="fas fa-long-arrow-alt-right"></i>' : ''}</a></div></div></div>`;
+  return homeVariant ? card : `<div class="col-lg-4">${card}</div>`;
+}
+
+function scheduleTable(rows) {
+  const body = rows.map((r) => `<tr><td>${esc(r.speciality)}</td><td>${esc(r.doctor)}</td>${DAYS.map(([k]) => `<td>${esc(r.days?.[k] || '-')}</td>`).join('')}</tr>`).join('');
+  return `<div class="table-responsive"><table class="table table-striped text-nowrap table-hover table-bordered align-middle"><thead class="table-dark"><tr><th>Speciality</th><th>Doctor Name</th>${DAYS.map(([, n]) => `<th>${n}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+function sectionTitle(sec) {
+  return `<div class="row justify-content-center"><div class="col-lg-8"><div class="section-title desktop-center margin-bottom-60 lawyer-home"><span class="subtitle">${esc(sec.subtitle)}</span><h2 class="title">${esc(sec.title)}</h2></div></div></div>`;
+}
+
+function contactItems(s, style) {
+  const items = [
+    ['fab fa-whatsapp', 'Chat with us', [s.whatsapp ? `+${String(s.whatsapp).replace(/\D/g, '').replace(/^(\d{3})(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3 $4')}` : '']],
+    ['flaticon-phone-1', 'Other Contact', [s.otherPhone]],
+    ['fas fa-map-marker-alt', 'Location', s.addressLines || []],
+    ['far fa-clock', 'Opening Hours', s.openingHours || []],
+    ['fas fa-phone', 'Phone', [s.phone]],
+    ['far fa-envelope', 'Email Address', [s.email]],
+  ].filter(([, , lines]) => lines.some(Boolean));
+  if (style === 'home') {
+    return `<ul class="lawyer-contact-list">${items.map(([icon, title, lines]) => `<li class="lawyer-contact-item"><div class="icon"><i class="${icon}"></i></div><div class="content"><span class="title">${esc(title)}</span>${lines.filter(Boolean).map((l) => `<span class="details">${esc(l)}</span>`).join('')}</div></li>`).join('')}</ul>`;
+  }
+  return items.map(([icon, title, lines], i) => `<div class="col-md-6 col-lg-4"><div class="single-contact-item"><div class="icon style-0${(i % 4) + 1}"><i class="${icon}"></i></div><div class="content"><span class="title">${esc(title)}</span>${lines.filter(Boolean).map((l) => `<p class="details">${esc(l)}</p>`).join('')}</div></div></div>`).join('');
+}
+
+// ------------------------------------------------------------------ pages
+function renderHome(ctx) {
+  const { settings: s, home: h } = ctx;
+  const sec = h.sections || {};
+  const out = [];
+  out.push(`<div class="header-slider-wrapper"><div class="header-slider-one global-carousel-init" data-autoplay="true" data-desktopitem="1" data-loop="true" data-margin="0" data-mobileitem="1" data-nav="true" data-tabletitem="1">${(h.slides || []).map((sl) => `
+<div class="header-area lawyer-home" style="background-image: url(${href(sl.image)});"><div class="container"><div class="row justify-content-center"><div class="col-lg-8"><div class="header-inner">
+<span class="subtitle">${esc(sl.subtitle)}</span><h1 class="title">${esc(sl.title)}</h1><p class="description">${esc(sl.description)}</p>
+<div class="btn-wrapper margint-top-30">${sl.primaryLabel ? `<a class="boxed-btn laywer" href="${href(sl.primaryUrl)}">${esc(sl.primaryLabel)}</a>` : ''} ${sl.secondaryLabel ? `<a class="boxed-btn laywer blank" href="${href(sl.secondaryUrl)}">${esc(sl.secondaryLabel)}</a>` : ''}</div>
+</div></div></div></div></div>`).join('')}</div></div>`);
+
+  const a = h.about || {};
+  out.push(`<div class="lawyer-about-area lawyer-home padding-top-115 padding-bottom-110"><div class="container"><div class="row">
+<div class="col-lg-6"><div class="left-content-area"><img alt="" src="${href(a.image)}"/>${a.imageSmall ? `<div class="shape"><img alt="" src="${href(a.imageSmall)}"/></div>` : ''}</div></div>
+<div class="col-lg-6"><div class="right-content-area"><span class="subtitle">${esc(a.subtitle)}</span><h2 class="title">${esc(a.title)}</h2><div class="description">${a.html || ''}</div>
+${a.buttonLabel ? `<div class="btn-wrapper"><a class="boxed-btn lawyer-home" href="${href(a.buttonUrl)}">${esc(a.buttonLabel)}</a></div>` : ''}</div></div>
+</div></div></div>`);
+
+  const insurers = (s.insurances || []).filter((i) => i.name || i.logo);
+  if (sec.insurances?.visible !== false && insurers.length) {
+    out.push(`<div class="lawyer-what-we-offer-area padding-top-120 industry-section-bg padding-bottom-90"><div class="container">${sectionTitle(sec.insurances)}
+<div class="row justify-content-center deva-insurers">${insurers.map((i) => `<div class="col-6 col-md-4 col-lg-2 margin-bottom-30 text-center">${i.logo ? `<img alt="${esc(i.name)}" src="${href(i.logo)}" loading="lazy"/>` : `<span class="deva-insurer-name">${esc(i.name)}</span>`}</div>`).join('')}</div></div></div>`);
+  }
+
+  if (sec.departments?.visible !== false) {
+    const deps = ctx.departments.slice(0, sec.departments?.limit || 6);
+    out.push(`<div class="lawyer-what-we-offer-area padding-top-120 industry-section-bg padding-bottom-90"><div class="container">${sectionTitle(sec.departments)}<div class="row">${deps.map((d) => `
+<div class="col-lg-4 col-md-6"><div class="construction-single-what-we-cover-item lawyer-home margin-bottom-30"><div class="img-icon"><img alt="" src="${href(d.image)}"/></div>
+<div class="content"><h4 class="title"><a href="${href(departmentUrl(d))}">${esc(d.title)}</a></h4><p style="font-size:22px;">${esc(d.excerpt)}</p>
+<a class="readmore" href="${href(departmentUrl(d))}" style="color:#2da658;">Read More <i class="fas fa-long-arrow-alt-right"></i></a></div></div></div>`).join('')}</div></div></div>`);
+  }
+
+  if (sec.doctors?.visible !== false) {
+    out.push(`<div class="const-team-member-area padding-top-60 padding-bottom-60"><div class="container">${sectionTitle(sec.doctors)}<div class="row justify-content-center"><div class="col-lg-12"><div class="team-member-carousel-area margin-top-10">
+<div class="industry-member-carousel global-carousel-init logistic-dots lawyer-home" data-autoplay="true" data-desktopitem="4" data-dots="true" data-loop="true" data-margin="30" data-mobileitem="1" data-stagepadding="0" data-tabletitem="2">${ctx.doctors.map((d) => doctorCard(ctx, d, true)).join('')}</div>
+</div></div></div></div></div>`);
+  }
+
+  if (sec.schedule?.visible !== false && ctx.schedule.length) {
+    out.push(`<div class="const-team-member-area padding-top-60 padding-bottom-60"><div class="container">${sectionTitle(sec.schedule)}<div class="row justify-content-center"><div class="col-lg-12"><div class="container py-4">${scheduleTable(ctx.schedule)}</div></div></div></div></div>`);
+  }
+
+  if (sec.counters?.visible !== false && (h.counters || []).length) {
+    out.push(`<div class="lawyer-counterup-area padding-top-115 padding-bottom-115" style="background-image: url(${href(sec.counters?.image)});"><div class="container"><div class="row">${h.counters.map((c) => `
+<div class="col-lg-3 col-md-6"><div class="lawyer-home-counterup-item"><div class="icon"><i class="${esc(c.icon)}"></i></div><div class="count-wrap"><span class="count-num">${esc(c.value)}</span>${esc(c.suffix)}</div><h4 class="title">${esc(c.label)}</h4></div></div>`).join('')}</div></div></div>`);
+  }
+
+  if (sec.news?.visible !== false && ctx.posts.length) {
+    out.push(`<div class="const-news-area padding-bottom-120 industry-section-bg padding-top-115"><div class="container">${sectionTitle(sec.news)}<div class="row"><div class="col-lg-12"><div class="blog-grid-carosel-wrapper">
+<div class="global-carousel-init logistic-dots lawyer-home" data-autoplay="true" data-desktopitem="3" data-dots="true" data-loop="true" data-margin="30" data-mobileitem="1" data-tabletitem="2">${ctx.posts.slice(0, sec.news?.limit || 4).map((p) => {
+      const { m, d } = parseDate(p.date);
+      return `<div class="single-portfolio-blog-grid lawyer-home"><div class="thumb"><img alt="" class="thumb" src="${href(p.image)}"/><div class="time-wrap"><span class="date">${d}</span><span class="month">${MONTHS[m]}</span></div></div>
+<div class="content"><h4 class="title"><a href="${href(postUrl(p))}">${esc(p.title)}</a></h4><p class="excerpt">${esc(p.excerpt)}</p><a class="readmore" href="${href(postUrl(p))}"></a></div></div>`;
+    }).join('')}</div></div></div></div></div></div>`);
+  }
+
+  const c = h.cta || {};
+  if (sec.cta?.visible !== false && c.title) {
+    out.push(`<section class="lawyer-call-to-action padding-top-120 padding-bottom-120" style="background-image: url(${href(c.image)});"><div class="container"><div class="row justify-content-center"><div class="col-lg-8"><div class="inner-wrap">
+<h3 class="title">${esc(c.title)}</h3><p>${esc(c.text)}</p>${c.buttonLabel ? `<div class="btn-wrapper"><a class="boxed-btn lawyer-home" href="${href(c.buttonUrl)}">${esc(c.buttonLabel)}</a></div>` : ''}
+</div></div></div></div></section>`);
+  }
+
+  if (sec.contact?.visible !== false) {
+    out.push(`<div class="lawyer-contact-area padding-top-120 padding-bottom-120" id="appointment"><div class="container"><div class="row">
+<div class="col-lg-6"><div class="left-contnet-wrap">${contactItems(s, 'home')}</div></div>
+<div class="col-lg-6"><div class="right-content-wrap">${appointmentForm(ctx, { title: sec.contact?.formTitle || 'Request a consultation' })}</div></div>
+</div></div></div>`);
+  }
+  return page(ctx, { url: '/', isHome: true, main: out.join('\n') });
+}
+
+function doctorsListMain(ctx, doctors, activeSpecialty) {
+  const options = ctx.specialties.map((sp) => `<option value="${href(specialtyUrl(sp))}"${activeSpecialty && activeSpecialty.id === sp.id ? ' selected' : ''}>${esc(sp.name)}</option>`).join('');
+  return `<section class="appointment-content-area padding-top-120 padding-bottom-90"><div class="container">
+<div class="row"><div class="col-lg-12"><div class="top-search-wrapper"><div class="right-part"><select class="form-control deva-nav-select" aria-label="Filter by specialty"><option value="/doctors">All specialties</option>${options}</select></div></div></div></div>
+<div class="row">${doctors.length ? doctors.map((d) => doctorCard(ctx, d, false)).join('') : '<div class="col-lg-12"><p>No doctors listed in this specialty yet.</p></div>'}</div>
+</div></section>`;
+}
+
+function renderDoctor(ctx, d) {
+  const sp = ctx.specialtyById.get(d.specialtyId);
+  const rows = ctx.schedule.filter((r) => String(r.doctorId) === String(d.id));
+  const main = `<section class="blog-details-content-area padding-top-100 padding-bottom-100"><div class="container"><div class="row"><div class="col-lg-12"><div class="appointment-details-item">
+<div class="top-part"><div class="thumb"><img alt="${esc(d.name)}" class="full" src="${href(d.photo)}"/></div>
+<div class="content"><span class="designation">${esc(d.designation)}</span><h2 class="title">${esc(d.name)}</h2>
+<div class="short-description" style="font-size:25px;">${esc(d.shortDescription)}</div>
+<div class="location"><i class="fas fa-map-marked-alt"></i> ${esc(d.location)}</div>
+${d.bookingPhone ? `<center><b>Book your appointment: <a href="${telHref(d.bookingPhone)}" style="color:green">${esc(d.bookingPhone)}</a></b></center>` : ''}
+${sp ? `<p class="margin-top-20"><a href="${href(specialtyUrl(sp))}">More in ${esc(sp.name)} <i class="fas fa-long-arrow-alt-right"></i></a></p>` : ''}
+</div></div>
+<div class="row margin-top-60">
+<div class="col-lg-7">${d.bio ? `<div class="description-wrap"><h3 class="title">About ${esc(d.name)}</h3>${d.bio}</div>` : ''}
+${rows.length ? `<h3 class="title margin-top-40">Availability</h3>${scheduleTable(rows)}` : ''}</div>
+<div class="col-lg-5"><div class="right-content-wrap deva-form-card">${appointmentForm(ctx, { title: `Book with ${d.name}`, doctorId: d.id })}</div></div>
+</div>
+</div></div></div></div></section>`;
+  return page(ctx, { url: doctorUrl(d), title: d.name, description: d.metaDescription || words(d.shortDescription, 30), image: d.photo, crumbs: [['Doctors', '/doctors']], main });
+}
+
+function departmentsSidebar(ctx, active) {
+  return `<div class="widget-area"><div class="widget-nav-menu margin-bottom-30 service-category sidebars-single-content"><ul>${ctx.departments.map((d) => `<li><a class="service-widget${active && active.id === d.id ? ' active' : ''}" href="${href(departmentUrl(d))}"><div class="service-title"><h6 class="title">${esc(d.title)}</h6></div></a></li>`).join('')}</ul></div>
+<div class="no-padding-border service-widget widget"><div class="attorney-contact-form-wrap"><div class="attorney-contact-form">${appointmentForm(ctx, { title: 'Have a Query?', compact: true, department: active ? active.title : '', buttonLabel: 'Submit Request' })}</div></div></div></div>`;
+}
+
+function departmentsListMain(ctx) {
+  return `<section class="service-area service-page padding-120"><div class="container"><div class="row">${ctx.departments.map((d, i) => `
+<div class="col-lg-4 col-md-6"><div class="single-what-we-cover-item-02 margin-bottom-30"><div class="single-what-img"><img alt="" src="${href(d.image)}"/></div><div class="img-icon style-0${(i % 6) + 1}"><img alt="" src="${href(d.image)}"/></div>
+<div class="content"><a href="${href(departmentUrl(d))}"><h4 class="title">${esc(d.title)}</h4></a><p>${esc(d.excerpt)}</p></div></div></div>`).join('')}</div></div></section>`;
+}
+
+function renderDepartment(ctx, d) {
+  const main = `<div class="page-content service-details padding-top-120 padding-bottom-115"><div class="container"><div class="row">
+<div class="col-lg-8"><div class="service-details-item">${d.image ? `<div class="thumb margin-bottom-40"><img alt="${esc(d.title)}" src="${href(d.image)}"/></div>` : ''}<div class="service-description">${d.body || ''}</div></div></div>
+<div class="col-lg-4">${departmentsSidebar(ctx, d)}</div>
+</div></div></div>`;
+  return page(ctx, { url: departmentUrl(d), title: d.title, description: d.metaDescription || d.excerpt, image: d.image, crumbs: [['Departments', '/departments']], main });
+}
+
+function blogSidebar(ctx) {
+  return `<div class="widget-area"><div class="widget_archive blog-widget widget"><div class="widget_archive style-01"><h3 class="widget-title style-01">Blog Categories</h3><ul>${ctx.categories.map((c) => `<li><a href="${href(categoryUrl(c))}"><i class="fas fa-chevron-right"></i>${esc(c.name)}</a></li>`).join('')}</ul></div></div>
+<div class="blog-widget widget"><h4 class="widget-title style-01">Recent Posts</h4><ul class="recent_post_item">${recentPostItems(ctx.posts, 4)}</ul></div></div>`;
+}
+
+function postMeta(ctx, p, long) {
+  const cats = (p.categoryIds || []).map((id) => ctx.categoryById.get(id)).filter(Boolean);
+  const catHtml = cats.length ? `<li><div class="cats"><i class="fas fa-${long ? 'folder' : 'microchip'}"></i> ${cats.map((c) => `<a href="${href(categoryUrl(c))}">${esc(c.name)}</a>`).join(', ')}</div></li>` : '';
+  return long
+    ? `<ul class="post-meta"><li><i class="fas fa-calendar-alt"></i> ${fmtLong(p.date)}</li><li><i class="fas fa-user"></i> ${esc(p.author)}</li>${catHtml}</ul>`
+    : `<ul class="post-meta"><li><a href="${href(postUrl(p))}"><i class="fa fa-user"></i> ${esc(p.author)}</a></li><li><a href="${href(postUrl(p))}"><i class="far fa-clock"></i> ${fmtShort(p.date)}</a></li>${catHtml}</ul>`;
+}
+
+function blogListMain(ctx, posts, pagination) {
+  const items = posts.map((p) => `<div class="blog-classic-item-01 margin-bottom-60"><div class="thumbnail"><img alt="" src="${href(p.image)}"/></div><div class="content">${postMeta(ctx, p, false)}
+<h4 class="title"><a href="${href(postUrl(p))}">${esc(p.title)}</a></h4><p>${esc(p.excerpt)}</p><div class="btn-wrapper"><a class="boxed-btn reverse-color" href="${href(postUrl(p))}">Read More</a></div></div></div>`).join('');
+  return `<section class="blog-content-area padding-120"><div class="container"><div class="row"><div class="col-lg-8">${items || '<p>No posts yet.</p>'}
+<nav aria-label="Page navigation" class="pagination-wrapper">${pagination || ''}</nav></div><div class="col-lg-4">${blogSidebar(ctx)}</div></div></div></section>`;
+}
+
+function renderPost(ctx, p) {
+  const url = postUrl(p);
+  const share = encodeURIComponent(SITE_URL + encodeURI(url));
+  const t = encodeURIComponent(p.title);
+  const related = ctx.posts.filter((x) => x.id !== p.id && (x.categoryIds || []).some((c) => (p.categoryIds || []).includes(c))).slice(0, 3);
+  const main = `<section class="blog-details-content-area padding-top-100 padding-bottom-60"><div class="container"><div class="row"><div class="col-lg-8"><div class="blog-details-item">
+<div class="thumb"><img alt="${esc(p.title)}" src="${href(p.image)}"/></div>
+<div class="entry-content">${postMeta(ctx, p, true)}<div class="content-area">${p.body || ''}</div></div>
+<div class="blog-details-footer"><div class="left">${(p.tags || []).length ? `<ul class="tags"><li class="title">Tags</li>${p.tags.map((tag) => `<li><a href="${href(`/blog-tags/${tag.slug}`)}">${esc(tag.name)}</a></li>`).join('')}</ul>` : ''}</div>
+<div class="right"><ul class="social-share"><li class="title">Share</li><li><a class="facebook" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${share}"><i class="fab fa-facebook-f"></i></a></li><li><a class="twitter" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${t}&amp;url=${share}"><i class="fab fa-twitter"></i></a></li><li><a class="linkedin" target="_blank" rel="noopener" href="https://www.linkedin.com/shareArticle?mini=true&amp;url=${share}&amp;title=${t}"><i class="fab fa-linkedin-in"></i></a></li><li><a class="whatsapp" target="_blank" rel="noopener" href="https://wa.me/?text=${t}%20${share}"><i class="fab fa-whatsapp"></i></a></li></ul></div></div>
+</div>
+${related.length ? `<div class="related-post-area margin-top-40"><div class="section-title"><h4 class="title">Related Post</h4><div class="related-news-carousel margin-top-30">${related.map((r) => `<div class="single-blog-grid-02"><div class="thumb"><img alt="" src="${href(r.image)}"/></div><div class="content"><h4 class="title"><a href="${href(postUrl(r))}">${esc(r.title)}</a></h4></div></div>`).join('')}</div></div></div>` : ''}
+</div><div class="col-lg-4">${blogSidebar(ctx)}</div></div></div></section>`;
+  return page(ctx, { url, title: p.title, description: p.metaDescription || p.excerpt, image: p.image, crumbs: [['Blog', '/blog']], main });
+}
+
+function renderContact(ctx) {
+  const main = `<div class="inner-contact-section padding-top-120 padding-bottom-60"><div class="container"><div class="row">${contactItems(ctx.settings, 'page')}</div></div></div>
+<div class="lawyer-contact-area padding-bottom-120" id="appointment"><div class="container"><div class="row justify-content-center"><div class="col-lg-8"><div class="right-content-wrap">${appointmentForm(ctx, { title: 'Request an appointment' })}</div></div></div></div></div>`;
+  return page(ctx, { url: '/contact', title: 'Contact', description: `Contact ${ctx.settings.siteName}: ${ctx.settings.phone}, ${(ctx.settings.addressLines || []).join(' ')}.`, crumbs: [], main });
+}
+
+function sitemap(urls) {
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(SITE_URL + encodeURI(u))}</loc></url>`).join('\n')}\n</urlset>\n`;
+}
+
+// ------------------------------------------------------------------ entry point
+function buildContext(content, now = new Date()) {
+  const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
+  const doctorsData = content.doctors || {};
+  const ctx = {
+    settings: content.settings || {},
+    home: content.home || {},
+    specialties: doctorsData.specialties || [],
+    doctors: (doctorsData.doctors || []).filter((d) => d.published !== false).sort(byOrder),
+    schedule: doctorsData.schedule || [],
+    departments: ((content.departments || {}).departments || []).filter((d) => d.published !== false).sort(byOrder),
+    categories: (content.posts || {}).categories || [],
+    posts: ((content.posts || {}).posts || []).filter((p) => p.status === 'published' && (!p.date || p.date <= now.toISOString().slice(0, 10)))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)) || a.id - b.id),
+    pages: ((content.pages || {}).pages || []).filter((p) => p.status !== 'draft'),
+    year: now.getFullYear(),
+  };
+  ctx.specialtyById = new Map(ctx.specialties.map((s) => [s.id, s]));
+  ctx.categoryById = new Map(ctx.categories.map((c) => [c.id, c]));
+  return ctx;
+}
+
+function renderSite(content, options = {}) {
+  const ctx = buildContext(content, options.now);
+  const files = {};
+  const urls = [];
+  const add = (url, html) => { files[fileFor(url)] = html; urls.push(url); };
+
+  add('/', renderHome(ctx));
+  add('/doctors', page(ctx, { url: '/doctors', title: 'Doctors', description: `Meet the doctors at ${ctx.settings.siteName}.`, crumbs: [], main: doctorsListMain(ctx, ctx.doctors) }));
+  for (const sp of ctx.specialties) {
+    const list = ctx.doctors.filter((d) => d.specialtyId === sp.id);
+    add(specialtyUrl(sp), page(ctx, { url: specialtyUrl(sp), title: `Doctors Category: ${sp.name}`, crumbs: [['Doctors', '/doctors']], main: doctorsListMain(ctx, list, sp) }));
+  }
+  for (const d of ctx.doctors) add(doctorUrl(d), renderDoctor(ctx, d));
+
+  add('/departments', page(ctx, { url: '/departments', title: 'Departments', description: `Medical departments at ${ctx.settings.siteName}.`, crumbs: [], main: departmentsListMain(ctx) }));
+  for (const d of ctx.departments) add(departmentUrl(d), renderDepartment(ctx, d));
+
+  const pages = Math.max(1, Math.ceil(ctx.posts.length / POSTS_PER_PAGE));
+  for (let n = 1; n <= pages; n += 1) {
+    const url = n === 1 ? '/blog' : `/blog/page/${n}`;
+    const nav = pages > 1 ? `<ul class="pagination">${Array.from({ length: pages }, (_, i) => `<li class="page-item${i + 1 === n ? ' active' : ''}"><a class="page-link" href="${i === 0 ? '/blog' : `/blog/page/${i + 1}`}">${i + 1}</a></li>`).join('')}</ul>` : '';
+    add(url, page(ctx, { url, title: 'Blog', description: `Health news and advice from ${ctx.settings.siteName}.`, crumbs: [], main: blogListMain(ctx, ctx.posts.slice((n - 1) * POSTS_PER_PAGE, n * POSTS_PER_PAGE), nav) }));
+  }
+  for (const p of ctx.posts) add(postUrl(p), renderPost(ctx, p));
+  for (const c of ctx.categories) {
+    const list = ctx.posts.filter((p) => (p.categoryIds || []).includes(c.id));
+    add(categoryUrl(c), page(ctx, { url: categoryUrl(c), title: `Category: ${c.name}`, crumbs: [['Blog', '/blog']], main: blogListMain(ctx, list) }));
+  }
+  const tags = new Map();
+  for (const p of ctx.posts) for (const t of p.tags || []) { if (!tags.has(t.slug)) tags.set(t.slug, { ...t, posts: [] }); tags.get(t.slug).posts.push(p); }
+  for (const t of tags.values()) add(`/blog-tags/${t.slug}`, page(ctx, { url: `/blog-tags/${t.slug}`, title: `Tag: ${t.name.trim()}`, crumbs: [['Blog', '/blog']], main: blogListMain(ctx, t.posts) }));
+
+  add('/contact', renderContact(ctx));
+  for (const p of ctx.pages) {
+    add(`/${p.slug}`, page(ctx, { url: `/${p.slug}`, title: p.title, description: p.metaDescription, crumbs: [], main: p.html || '' }));
+  }
+  files['sitemap.xml'] = sitemap(urls);
+  return files;
+}
+
+module.exports = { renderSite, esc, SITE_URL };

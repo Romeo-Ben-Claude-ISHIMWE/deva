@@ -1,0 +1,126 @@
+{
+  "slides": [
+    {
+      "subtitle": "We Are Here To Help!",
+      "title": "Expert Healthcare at Deva Medical Center",
+      "description": "Pediatric care from birth to teens: well checks, vaccines, illness treatment, growth tracking, and parent guidance—delivered with compassion in a caring clinic.",
+      "image": "/assets/uploads/media-uploader/untitled-design-81753086965.jpg",
+      "primaryLabel": "Book Appointment",
+      "primaryUrl": "/contact",
+      "secondaryLabel": "Read More",
+      "secondaryUrl": "/clinic"
+    },
+    {
+      "subtitle": "We are here to help!",
+      "title": "Restore Your Hair, Restore Your Confidence",
+      "description": "Our expert hair transplantation services at Deva Medical Center offer natural, long-lasting solutions to hair loss, helping you regain your confidence with a fuller head of hair.",
+      "image": "/assets/uploads/media-uploader/untitled-design-61753086057.jpg",
+      "primaryLabel": "Book Appointment",
+      "primaryUrl": "/contact",
+      "secondaryLabel": "Read More",
+      "secondaryUrl": "/hair-transplantation"
+    },
+    {
+      "subtitle": "We are here to help!",
+      "title": "Smiles That Last a Lifetime",
+      "description": "At Deva Medical Center, our dental specialists provide comprehensive care, from routine check-ups to advanced cosmetic treatments, ensuring healthy, beautiful smiles for all ages.",
+      "image": "/assets/uploads/media-uploader/untitled-design-71753086201.jpg",
+      "primaryLabel": "Book Appointment",
+      "primaryUrl": "/contact",
+      "secondaryLabel": "Read More",
+      "secondaryUrl": "/departments/dentistry"
+    },
+    {
+      "subtitle": "We are here to help!",
+      "title": "Comprehensive Care for a Healthier Tomorrow",
+      "description": "Deva Medical Center offers a wide range of healthcare services, with dedicated professionals who focus on your overall well-being, providing expert care and treatment every step of the way.",
+      "image": "/assets/uploads/media-uploader/101752853255.jpg",
+      "primaryLabel": "Book Appointment",
+      "primaryUrl": "/contact",
+      "secondaryLabel": "Read More",
+      "secondaryUrl": "/departments"
+    }
+  ],
+  "about": {
+    "subtitle": "Know More About Deva",
+    "title": "Deva Medical Center",
+    "html": "<span id=\"docs-internal-guid-9809f2d8-7fff-5863-8126-9a926fe471a0\"><p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span style=\"font-size:16pt;font-family:Arial,sans-serif;color:#434343;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">Deva Medical Center, founded in 2015 in Kigali, Rwanda, is a private specialized clinic established through a collaboration between Canadian investors, Rwandan, Croatians and Indians doctors. It offers high-quality, patient-centered care using advanced technology and a multilingual team fluent in Kinyarwanda, English, French, Swahili, Croatian, and Afrikaans. Committed to safety and ethics, the clinic serves patients of all ages with personalized healthcare and wellness solutions.</span></p><p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span style=\"font-size:16pt;font-family:Arial,sans-serif;color:#434343;background-color:transparent;font-weight:400;font-style:normal;font-variant:normal;text-decoration:none;vertical-align:baseline;white-space:pre;white-space:pre-wrap\">With a wide range of medical specialties including pediatric cardiology, gynecology, dentistry, internal medicine, and more, Deva Medical Center continues to expand its services to meet the growing healthcare needs of both local and international patients. The center’s mission is to deliver reliable, compassionate, and efficient care in a professional and welcoming environment.</span></p><p dir=\"ltr\" style=\"line-height:1.38;margin-top:12pt;margin-bottom:12pt\"><span id=\"docs-internal-guid-fbce4adc-7fff-8fd5-b006-694f745805de\"><br /></span></p></span>",
+    "image": "/assets/uploads/media-uploader/untitled-design-131753096154.jpg",
+    "imageSmall": "/assets/uploads/media-uploader/untitled-design-121753096154.jpg",
+    "buttonLabel": "Read More",
+    "buttonUrl": "/clinic"
+  },
+  "sections": {
+    "insurances": {
+      "subtitle": "Insurances",
+      "title": "Our partners",
+      "visible": true
+    },
+    "departments": {
+      "subtitle": "Our Expertise Domains",
+      "title": "Departments",
+      "visible": true,
+      "limit": 6
+    },
+    "doctors": {
+      "subtitle": "Book Appointment",
+      "title": "Meet Our Expert Doctors",
+      "visible": true
+    },
+    "schedule": {
+      "subtitle": "Discover Doctors Availability",
+      "title": "Doctors Schedule",
+      "visible": true
+    },
+    "counters": {
+      "visible": true,
+      "image": "/assets/uploads/media-uploader/untitled-design-101753095313.jpg"
+    },
+    "news": {
+      "subtitle": "Blog",
+      "title": "News Updates",
+      "visible": true,
+      "limit": 4
+    },
+    "cta": {
+      "visible": true
+    },
+    "contact": {
+      "visible": true,
+      "formTitle": "Request a consultation ?"
+    }
+  },
+  "counters": [
+    {
+      "icon": "fas fa-users",
+      "value": "30",
+      "suffix": "+",
+      "label": "Medical Staff"
+    },
+    {
+      "icon": "fas fa-umbrella-beach",
+      "value": "15",
+      "suffix": "+",
+      "label": "Insurances"
+    },
+    {
+      "icon": "far fa-clock",
+      "value": "10",
+      "suffix": "+",
+      "label": "Years - Experience"
+    },
+    {
+      "icon": "fas fa-users",
+      "value": "50000",
+      "suffix": "+",
+      "label": "Patients Treated"
+    }
+  ],
+  "cta": {
+    "title": "Looking for Medical Consultation?",
+    "text": "At Deva Medical Center, we provide expert consultations in various specialties, including dentistry, gynecology, general medicine, and more. Our team is ready to offer the care and guidance you need for your health.",
+    "image": "/assets/uploads/media-uploader/untitled-design-111753095595.jpg",
+    "buttonLabel": "Make an Appointment",
+    "buttonUrl": "/contact"
+  }
+}

@@ -1,32 +1,18 @@
 <!doctype html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Admin | Deva Medical Center</title>
-    <link rel="stylesheet" href="/admin/admin.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Dashboard ‹ Deva Medical Center</title>
+  <link rel="icon" type="image/png" href="/assets/uploads/media-uploader/heading1753627291.png">
+  <link rel="stylesheet" href="/assets/frontend/css/fontawesome.min.css">
+  <link rel="stylesheet" href="/admin/admin.css">
 </head>
 <body>
-    <main class="admin-shell">
-        <section class="admin-card" aria-labelledby="admin-title">
-            <p class="eyebrow">Deva Medical Center</p>
-            <h1 id="admin-title">Admin sign in</h1>
-            <p class="intro">Access the private administration area.</p>
-            <form id="login-form">
-                <label for="username">Username</label>
-                <input id="username" name="username" type="text" autocomplete="username" required>
-                <label for="password">Password</label>
-                <input id="password" name="password" type="password" autocomplete="current-password" required>
-                <button type="submit">Sign in</button>
-                <p id="message" class="message" role="alert" aria-live="polite"></p>
-            </form>
-            <div id="dashboard" hidden>
-                <p class="status">You are signed in.</p>
-                <p>Admin tools can be added here once their data sources are connected.</p>
-                <button id="logout" class="secondary" type="button">Sign out</button>
-            </div>
-        </section>
-    </main>
-    <script src="/admin/admin.js"></script>
+  <div id="app" aria-live="polite"><div class="boot">Loading…</div></div>
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+  <script src="https://cdn.jsdelivr.net/npm/tinymce@6.8.5/tinymce.min.js" referrerpolicy="origin" defer></script>
+  <script src="/admin/app.js" defer></script>
 </body>
 </html>
