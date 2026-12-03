@@ -160,7 +160,12 @@
       "doctor": "Dr. Odile MUREKATETE",
       "doctorId": 19,
       "week": {
-        "mon": [],
+        "mon": [
+          {
+            "start": "08:30",
+            "end": "17:30"
+          }
+        ],
         "tue": [],
         "wed": [
           {
