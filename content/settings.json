@@ -5,18 +5,18 @@
   "favicon": "/assets/uploads/media-uploader/heading1753627291.png",
   "breadcrumbImage": "/assets/uploads/media-uploader/untitled-design-101753095313.jpg",
   "phone": "+250 788 333 111",
-  "otherPhone": "07883335555",
+  "otherPhone": "+250 788 333 555",
   "whatsapp": "250788333111",
   "whatsappMessage": "Welcome to Deva Medical Center, how can we help you?",
   "email": "info@devamc.com",
   "addressLines": [
-    "KG 9 AV 519",
-    "Street No 6 Nyarutarama",
-    "Kigali-Rwanda"
+    "6 KG 519 St, off KG 9 Ave",
+    "Nyarutarama",
+    "Kigali, Rwanda"
   ],
   "openingHours": [
-    "MON - SAT",
-    "08:30AM - 08:00PM"
+    "Monday – Saturday",
+    "8:30 AM – 8:00 PM"
   ],
   "social": [
     {
@@ -39,11 +39,26 @@
   "footerAbout": "Deva Medical Center, established in Kigali in 2015 through a Canadian-Rwandan partnership, is a private clinic offering high-quality outpatient care to local and international patients.",
   "copyright": "All rights reserved by Deva Medical Center",
   "seo": {
-    "title": "Deva - Medical Center",
+    "title": "Deva Medical Center | Private Clinic in Nyarutarama, Kigali",
     "ogTitle": "Deva Medical Center",
-    "description": "Deva Medical Center offers quality healthcare services in Kigali, Rwanda — including pediatrics, gynecology, dentistry, and more. Your health, our mission.",
-    "ogImage": "/assets/uploads/media-uploader/logo1753084956.png"
+    "description": "Private clinic in Nyarutarama, Kigali: gynecology & obstetrics, dentistry, pediatrics, pediatric cardiology, internal medicine, lab & imaging. Book online.",
+    "ogImage": "/assets/uploads/media-uploader/logo1753084956.png",
+    "googleVerification": "",
+    "bingVerification": ""
   },
+  "location": {
+    "streetAddress": "6 KG 519 St, off KG 9 Ave, Nyarutarama",
+    "locality": "Kigali",
+    "directions": "opposite the MTN Centre",
+    "latitude": "",
+    "longitude": "",
+    "mapUrl": "https://www.google.com/maps/search/?api=1&query=Deva+Medical+Center+Nyarutarama+Kigali",
+    "alternateNames": [
+      "Deva Medical Centre",
+      "Deva MC"
+    ]
+  },
+  "faq": [],
   "analyticsId": "UA-173946136-1",
   "booking": {
     "enabled": true,

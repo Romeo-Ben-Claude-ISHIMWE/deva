@@ -23,6 +23,10 @@
     '.deva-day strong{display:block;color:#065cb6}.deva-day.closed{background:#f6f7f8;color:#8a9099}.deva-day.today{border-color:#2da658;box-shadow:0 0 0 1px #2da658}' +
     '.deva-day small{display:block;margin-top:2px}' +
     '.deva-wa-ok{display:flex;gap:8px;align-items:center;font-weight:400;cursor:pointer}.deva-wa-ok input{width:18px;height:18px}' +
+    '.deva-faq-item{border:1px solid #e3e9ef;border-radius:8px;margin-bottom:10px;background:#fff}' +
+    '.deva-faq-item summary{cursor:pointer;padding:16px 18px;font-weight:700;font-size:18px;color:#1b2a38;list-style:none;display:flex;justify-content:space-between;gap:12px}' +
+    '.deva-faq-item summary::-webkit-details-marker{display:none}.deva-faq-item summary::after{content:"+";color:#2da658;font-size:22px;line-height:1}' +
+    '.deva-faq-item[open] summary::after{content:"\\2212"}.deva-faq-item p{padding:0 18px 16px;margin:0;font-size:17px;color:#4a5866}' +
     '.deva-date-hint{font-size:14px;margin-top:6px}.deva-date-hint.ok{color:#2da658}.deva-date-hint.err{color:#d63638}';
   document.head.appendChild(style);
 

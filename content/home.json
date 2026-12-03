@@ -85,6 +85,11 @@
     "cta": {
       "visible": true
     },
+    "faq": {
+      "subtitle": "Questions",
+      "title": "Frequently asked questions",
+      "visible": true
+    },
     "contact": {
       "visible": true,
       "formTitle": "Request a consultation ?"

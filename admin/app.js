@@ -862,6 +862,7 @@
       sectionBox('news', 'Blog posts', field('How many to show', input(sec.news, 'limit', { type: 'number', min: 1, max: 12 }))),
       postbox('Call to action', checkbox(sec.cta, 'visible', 'Show this section'), field('Heading', input(home.cta, 'title')), field('Text', textarea(home.cta, 'text')),
         h('div', { class: 'grid2' }, field('Button label', input(home.cta, 'buttonLabel')), field('Button link', input(home.cta, 'buttonUrl'))), field('Background image', imageField(home.cta, 'image'))),
+      sectionBox('faq', 'Frequently asked questions', h('p', { class: 'help' }, 'Questions and answers are edited in ', h('a', { href: '#/settings' }, 'Settings'), '.')),
       postbox('Contact & appointment form', checkbox(sec.contact, 'visible', 'Show this section'), field('Form heading', input(sec.contact, 'formTitle')), h('p', { class: 'help' }, 'Phone numbers and address come from Settings.')),
       h('p', {}, h('button', { type: 'button', class: 'button-primary', onclick: (e) => guard(async () => { await save('home', home, 'Update homepage'); route(); }, e.currentTarget) }, 'Save homepage'))));
   }
@@ -890,6 +891,8 @@
     const { data } = await load('settings', true);
     const s = clone(data);
     s.seo = s.seo || {};
+    s.location = { streetAddress: '', locality: 'Kigali', directions: '', latitude: '', longitude: '', mapUrl: '', alternateNames: [], ...(s.location || {}) };
+    s.faq = s.faq || [];
     s.booking = { enabled: true, slotMinutes: 30, perSlot: 1, daysAhead: 30, leadMinutes: 60, countryCode: '250', intro: '', ...(s.booking || {}) };
     return shell('settings', h('div', {}, h('h1', {}, 'Settings'),
       postbox('General', h('div', { class: 'grid2' }, field('Site name', input(s, 'siteName')), field('Tagline', input(s, 'tagline'))),
@@ -914,8 +917,17 @@
           field('Country code for local numbers', input(s.booking, 'countryCode', { maxlength: 3 }), '250 turns 0788… into +250788….')),
         field('Text at the top of the booking page', textarea(s.booking, 'intro', { rows: 2, maxlength: 400 })),
         h('p', { class: 'help' }, 'Doctors’ hours and leave come from Doctors → Schedule. WhatsApp: ', state.session.whatsapp === 'connected' ? 'connected, messages go out automatically.' : 'manual mode (not connected). See README-WHATSAPP.md.')),
+      postbox('Location (for Google Maps and AI search)',
+        h('div', { class: 'grid2' }, field('Street address', input(s.location, 'streetAddress'), 'e.g. 6 KG 519 St, off KG 9 Ave, Nyarutarama'), field('Landmark / directions', input(s.location, 'directions'), 'e.g. opposite the MTN Centre')),
+        h('div', { class: 'grid3' }, field('Latitude', input(s.location, 'latitude', { inputmode: 'decimal' })), field('Longitude', input(s.location, 'longitude', { inputmode: 'decimal' })), field('Google Maps link', input(s.location, 'mapUrl', { type: 'url' }))),
+        h('p', { class: 'help' }, 'Find the coordinates by right-clicking the clinic in Google Maps: the first item in the menu is “latitude, longitude”. Use the same name, address and phone everywhere (Google Business Profile, Facebook, directories).')),
+      postbox('Frequently asked questions',
+        h('p', { class: 'help' }, (s.faq || []).length ? 'Shown on the homepage and the Contact page, and given to Google and AI assistants as an FAQ.' : 'Empty: the site shows automatic questions built from your address, hours, departments and doctors. Add your own to replace them.'),
+        repeater(s.faq, (f) => h('div', {}, field('Question', input(f, 'q', { maxlength: 200 })), field('Answer', textarea(f, 'a', { rows: 3, maxlength: 1200 }), 'Plain, factual answers work best for Google and AI assistants.')),
+          () => ({ q: '', a: '' }), 'Add question', (f) => f.q || 'New question')),
       postbox('Search engines & sharing', h('div', { class: 'grid2' }, field('Homepage title', input(s.seo, 'title')), field('Title when shared', input(s.seo, 'ogTitle'))),
         field('Default description', textarea(s.seo, 'description', { rows: 2 })), field('Share image', imageField(s.seo, 'ogImage')),
+        h('div', { class: 'grid2' }, field('Google Search Console code', input(s.seo, 'googleVerification'), 'From Search Console → Add property → HTML tag: the content="…" value only.'), field('Bing Webmaster code', input(s.seo, 'bingVerification'), 'From Bing Webmaster Tools → HTML meta tag: the content value.')),
         field('Google Analytics ID', input(s, 'analyticsId'), 'e.g. G-XXXXXXX. The current UA- ID is from Universal Analytics, which Google retired in 2024.')),
       h('p', {}, h('button', { type: 'button', class: 'button-primary', onclick: (e) => guard(async () => { await save('settings', s, 'Update settings'); route(); }, e.currentTarget) }, 'Save Changes'))));
   }
