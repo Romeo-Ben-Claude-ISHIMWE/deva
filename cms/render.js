@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const sched = require('./schedule');
+const assets = require('./assets');
 
 const SITE_URL = 'https://devamc.com';
 const LAYOUT = fs.readFileSync(path.join(__dirname, 'layout.html'), 'utf8');
@@ -145,7 +146,7 @@ function page(ctx, { url, title, description, image, isHome = false, crumbs = nu
     FOOTER: footer(s, ctx.posts, ctx.year),
     SCRIPTS: scripts,
   };
-  return LAYOUT.replace(/\{\{([A-Z_]+)\}\}/g, (m, key) => (key in parts ? parts[key] : m));
+  return assets.stamp(LAYOUT.replace(/\{\{([A-Z_]+)\}\}/g, (m, key) => (key in parts ? parts[key] : m)), assets.SITE_ASSETS);
 }
 
 // ------------------------------------------------------------------ forms

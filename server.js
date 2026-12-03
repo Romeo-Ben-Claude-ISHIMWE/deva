@@ -14,6 +14,9 @@ const booking = require('./lib/booking');
 const whatsapp = require('./lib/whatsapp');
 
 const root = __dirname;
+// Version code of the dashboard script deployed with this server; the dashboard compares it with its own.
+// Read from the same admin/index.html the static site serves, so the two can never disagree.
+const DASHBOARD_VERSION = (() => { try { return (fs.readFileSync(path.join(root, 'admin', 'index.html'), 'utf8').match(/\/admin\/app\.js\?v=(\w+)/) || [])[1] || ''; } catch { return ''; } })();
 loadEnvFile(path.join(root, '.env'));
 
 const config = {
@@ -171,6 +174,7 @@ route('GET', '/api/admin/session', { public: true }, async (req, res) => {
     user: user ? { ...auth.publicUser(user), permissions: auth.ROLES[user.role].can } : null,
     storage: { content: contentRepo.kind, data: dataRepo.kind },
     whatsapp: user && whatsapp.isConfigured(waConfig) ? 'connected' : 'manual',
+    version: DASHBOARD_VERSION,
   });
 });
 
@@ -434,8 +438,13 @@ route('GET', '/api/appointments', { permission: 'appointments' }, async (req, re
 
 const STATUSES = ['new', 'contacted', 'confirmed', 'reschedule', 'completed', 'cancelled', 'no-show'];
 route('PATCH', /^\/api\/appointments\/([\w-]+)$/, { permission: 'appointments' }, async (req, res, { user, params, body }) => {
-  const file = /^\d{4}-\d{2}$/.test(body.file || body.month || '') ? (body.file || body.month) : null;
-  if (!file) throw new HttpError(400, 'Missing month.');
+  let file = /^\d{4}-\d{2}$/.test(body.file || body.month || '') ? (body.file || body.month) : null;
+  // Older copies of the dashboard may not send the month: find the booking by its id instead.
+  if (!file || !(await readAppointments(file)).some((a) => a.id === params[1])) {
+    const found = (await recentAppointments()).find((a) => a.id === params[1]);
+    if (!found) throw new HttpError(404, 'Appointment not found. Reload the page (Ctrl + Shift + R) and try again.');
+    file = found.file;
+  }
   if (body.status && !STATUSES.includes(body.status)) throw new HttpError(400, 'Unknown status.');
   if (body.notify && !whatsapp.TEMPLATES[body.notify]) throw new HttpError(400, 'Unknown message.');
   const by = user.name || user.username;
