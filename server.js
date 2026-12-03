@@ -10,6 +10,8 @@ const { GitHubRepo, LocalRepo } = require('./lib/storage');
 const auth = require('./lib/auth');
 const content = require('./lib/content');
 const schedule = require('./cms/schedule');
+const booking = require('./lib/booking');
+const whatsapp = require('./lib/whatsapp');
 
 const root = __dirname;
 loadEnvFile(path.join(root, '.env'));
@@ -62,6 +64,20 @@ function parseCookies(req) {
     const i = p.indexOf('=');
     return [p.slice(0, i).trim(), decodeURIComponent(p.slice(i + 1).trim())];
   }));
+}
+
+function readRaw(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit) { reject(new HttpError(413, 'Request too large.')); req.destroy(); return; }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
 }
 
 function readBody(req, limit) {
@@ -154,6 +170,7 @@ route('GET', '/api/admin/session', { public: true }, async (req, res) => {
     authenticated: Boolean(user),
     user: user ? { ...auth.publicUser(user), permissions: auth.ROLES[user.role].can } : null,
     storage: { content: contentRepo.kind, data: dataRepo.kind },
+    whatsapp: user && whatsapp.isConfigured(waConfig) ? 'connected' : 'manual',
   });
 });
 
@@ -169,10 +186,15 @@ route('GET', '/api/dashboard', { permission: 'dashboard' }, async (req, res, { u
     out.recentPosts = (posts.posts || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5).map((p) => ({ id: p.id, title: p.title, date: p.date, status: p.status }));
   }
   if (auth.can(user, 'appointments')) {
-    const items = await readAppointments(monthKey(new Date()));
-    const prev = await readAppointments(monthKey(new Date(Date.now() - 31 * 86400000)));
-    const all = [...items, ...prev];
-    out.appointments = { new: all.filter((a) => a.status === 'new').length, thisMonth: items.length, latest: all.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5).map(summaryAppointment) };
+    const all = await recentAppointments();
+    const today = schedule.todayInClinic();
+    out.appointments = {
+      new: all.filter((a) => needsAction(a)).length,
+      today: all.filter((a) => a.date === today && !booking.RELEASED.has(a.status)).length,
+      upcoming: all.filter((a) => a.date && a.date >= today && !booking.RELEASED.has(a.status)).length,
+      latest: all.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5).map(summaryAppointment),
+    };
+    out.whatsapp = whatsapp.isConfigured(waConfig) ? 'connected' : 'manual';
   }
   json(res, 200, out);
 });
@@ -260,75 +282,316 @@ route('DELETE', '/api/media', { permission: 'media:delete' }, async (req, res, {
 });
 
 // --- appointments ------------------------------------------------------------
+// Bookings are stored by the month of the appointment (or of the request, when it has no date):
+// appointments/2026-12.json → { appointments: [...] } in the private data repository.
+const waConfig = whatsapp.config();
 const monthKey = (d) => d.toISOString().slice(0, 7);
 const appointmentsFile = (month) => `appointments/${month}.json`;
+const fileMonthOf = (a) => (a.date || a.createdAt).slice(0, 7);
 async function readAppointments(month) { return (await dataRepo.readJSON(appointmentsFile(month), { appointments: [] })).appointments || []; }
-const summaryAppointment = (a) => ({ id: a.id, createdAt: a.createdAt, name: a.name, doctorName: a.doctorName, status: a.status });
+async function appointmentMonths() {
+  return (await dataRepo.list('appointments/')).map((f) => (f.path.match(/appointments\/(\d{4}-\d{2})\.json$/) || [])[1]).filter(Boolean).sort();
+}
+// Bookings from last month onwards: what the dashboard and the webhook look through.
+async function recentAppointments() {
+  const from = monthKey(new Date(Date.now() - 35 * 86400000));
+  const months = (await appointmentMonths()).filter((m) => m >= from);
+  return (await Promise.all(months.map(async (m) => (await readAppointments(m)).map((a) => ({ ...a, file: m }))))).flat();
+}
+const needsAction = (a) => a.status === 'new' || a.status === 'reschedule' || Boolean(a.unread);
+const summaryAppointment = (a) => ({ id: a.id, file: a.file || fileMonthOf(a), createdAt: a.createdAt, name: a.name, doctorName: a.doctorName, date: a.date || '', time: a.time || '', status: a.status, unread: Boolean(a.unread) });
 const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+const longDate = (iso) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }) : 'a date to be agreed');
+
+async function bookingContext() {
+  const [doctorsData, settings] = await Promise.all([contentRepo.readJSON('content/doctors.json', {}), contentRepo.readJSON('content/settings.json', {})]);
+  return { doctorsData, settings: booking.settingsOf(settings), siteSettings: settings };
+}
+
+// Changes one booking inside a commit, retrying on conflicts. mutate(appointment) may throw HttpError.
+async function updateAppointment(file, id, message, mutate) {
+  let updated = null;
+  await dataRepo.commit(message, async (repo) => {
+    const path = appointmentsFile(file);
+    const data = await repo.readJSON(path, { appointments: [] });
+    const item = (data.appointments || []).find((a) => a.id === id);
+    if (!item) throw new HttpError(404, 'Appointment not found.');
+    mutate(item);
+    item.updatedAt = new Date().toISOString();
+    updated = { ...item, file };
+    return [{ path, content: data }];
+  });
+  return updated;
+}
+
+// Sends a template to the patient, or returns a wa.me link for staff to send it themselves.
+async function notifyPatient(appt, kind) {
+  const values = whatsapp.templateValues(appt, longDate);
+  const text = whatsapp.render(kind, values);
+  const entry = { at: new Date().toISOString(), dir: 'out', kind, text, status: 'manual', waId: '' };
+  if (!appt.whatsappOk) return { entry: null, manualUrl: null, skipped: 'The patient asked not to be contacted on WhatsApp.' };
+  if (!whatsapp.isConfigured(waConfig)) {
+    return { entry, manualUrl: `https://wa.me/${appt.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}` };
+  }
+  try {
+    entry.waId = await whatsapp.sendTemplate(waConfig, { to: appt.phone, kind, values, appointmentId: appt.id });
+    entry.status = 'sent';
+  } catch (error) {
+    entry.status = 'failed';
+    entry.error = error.message.slice(0, 300);
+  }
+  return { entry, manualUrl: null };
+}
+
+// Free days and time slots for one doctor's schedule row.
+route('GET', '/api/availability', { public: true }, async (req, res, { url }) => {
+  if (rateLimit(`avail:${clientIp(req)}`, 120, 60 * 1000)) throw new HttpError(429, 'Too many requests. Please wait a minute.');
+  const { doctorsData, settings } = await bookingContext();
+  if (!settings.enabled) return json(res, 200, { enabled: false, days: [] });
+  const row = (doctorsData.schedule || []).find((r) => r.id === url.searchParams.get('scheduleId'));
+  if (!row) throw new HttpError(404, 'Doctor not found.');
+  const today = schedule.todayInClinic();
+  const last = schedule.addDays(today, settings.daysAhead - 1);
+  const months = [...new Set(Array.from({ length: settings.daysAhead }, (_, i) => schedule.addDays(today, i).slice(0, 7)))];
+  const booked = (await Promise.all(months.map(readAppointments))).flat();
+  const days = [];
+  for (let iso = today; iso <= last; iso = schedule.addDays(iso, 1)) {
+    const a = schedule.availabilityOn(row, iso, doctorsData.exceptions);
+    const slots = booking.freeSlots({ row, iso, exceptions: doctorsData.exceptions, settings, taken: booking.takenMap(booked, row.id, iso) });
+    days.push({ date: iso, slots, note: a.exception ? a.exception.note || (a.exception.kind === 'off' ? 'Not available' : 'Special hours') : '', working: a.slots.length > 0 });
+  }
+  send(res, 200, JSON.stringify({ enabled: true, slotMinutes: settings.slotMinutes, days }), 'application/json; charset=utf-8', { 'Cache-Control': 'no-store' });
+});
 
 route('POST', '/api/appointments', { public: true, limit: 16 * 1024 }, async (req, res, { body }) => {
   if (rateLimit(`appt:${clientIp(req)}`, 5, 10 * 60 * 1000)) throw new HttpError(429, 'Too many requests. Please call us instead.');
   if (body.website) return json(res, 200, { ok: true }); // honeypot: quietly ignore bots
+  const { doctorsData, settings } = await bookingContext();
   const name = clean(body.name, 120);
-  const phone = clean(body.phone, 40);
   if (name.length < 2) throw new HttpError(400, 'Please enter your name.');
-  if (!/^[+()\d\s.-]{7,40}$/.test(phone)) throw new HttpError(400, 'Please enter a valid phone number.');
+  const phone = booking.normalizePhone(body.phone, settings.countryCode);
+  if (!phone) throw new HttpError(400, 'Please enter a valid mobile number, for example 0788 123 456.');
   const email = clean(body.email, 160);
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Please check your email address.');
-  const doctorsData = await contentRepo.readJSON('content/doctors.json', {});
-  const doctor = (doctorsData.doctors || []).find((d) => String(d.id) === String(body.doctorId));
-  const preferredDate = /^\d{4}-\d{2}-\d{2}$/.test(body.preferredDate || '') ? body.preferredDate : '';
-  if (preferredDate) {
-    const today = schedule.todayInClinic();
-    if (preferredDate < today) throw new HttpError(400, 'Please choose today or a later date.');
-    const rows = doctor ? (doctorsData.schedule || []).filter((r) => r.doctorId === doctor.id) : [];
-    if (rows.length && !rows.some((r) => schedule.availabilityOn(r, preferredDate, doctorsData.exceptions).slots.length)) {
-      throw new HttpError(400, `${doctor.name} is not available on that date. Please pick another day or call us.`);
-    }
+  const today = schedule.todayInClinic();
+
+  // A booking for a time slot (from /book), or a general request (from the other forms).
+  let row = (doctorsData.schedule || []).find((r) => r.id === body.scheduleId);
+  if (!row && body.doctorId) row = (doctorsData.schedule || []).find((r) => String(r.doctorId) === String(body.doctorId));
+  const doctor = (doctorsData.doctors || []).find((d) => (row && d.id === row.doctorId) || String(d.id) === String(body.doctorId));
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(body.date || body.preferredDate || '') ? (body.date || body.preferredDate) : '';
+  const time = /^\d{2}:\d{2}$/.test(body.time || '') ? body.time : '';
+  if (date && date < today) throw new HttpError(400, 'Please choose today or a later date.');
+  if (time && !(row && date)) throw new HttpError(400, 'Please choose a doctor and a day.');
+  if (date && row && !time && !schedule.availabilityOn(row, date, doctorsData.exceptions).slots.length) {
+    throw new HttpError(400, `${row.doctor} is not available on that date. Please pick another day or call us.`);
   }
+  if (time && !booking.slotStarts(row, date, doctorsData.exceptions, settings.slotMinutes).includes(time)) {
+    throw new HttpError(400, 'That time is not in the doctor’s hours. Please pick another time.');
+  }
+
   const now = new Date();
   const record = {
     id: `${now.getTime().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+    reference: booking.reference(),
     createdAt: now.toISOString(), status: 'new', name, phone, email,
-    doctorId: doctor ? doctor.id : null, doctorName: doctor ? doctor.name : '',
-    department: clean(body.department, 120), preferredDate, message: clean(body.message, 2000), page: clean(body.page, 200), notes: [],
+    whatsappOk: body.whatsappOk !== false && body.whatsappOk !== 'false' && body.whatsappOk !== 'off',
+    scheduleId: row ? row.id : null, doctorId: doctor ? doctor.id : (row ? row.doctorId : null),
+    doctorName: row ? row.doctor : (doctor ? doctor.name : ''), speciality: row ? row.speciality : '',
+    department: clean(body.department, 120), date, time, timeLabel: time ? schedule.formatTime(time) : '',
+    message: clean(body.message, 2000), page: clean(body.page, 200), source: time ? 'booking-page' : 'form',
+    notes: [], messages: [],
   };
-  const file = appointmentsFile(monthKey(now));
-  await dataRepo.commit('New appointment request', async (repo) => {
-    const data = await repo.readJSON(file, { appointments: [] });
-    data.appointments = [...(data.appointments || []), record];
-    return [{ path: file, content: data }];
+  const file = fileMonthOf(record);
+  await dataRepo.commit(`New ${time ? 'booking' : 'appointment request'} ${record.reference}`, async (repo) => {
+    const data = await repo.readJSON(appointmentsFile(file), { appointments: [] });
+    data.appointments = data.appointments || [];
+    // Checked again inside the commit, so two patients cannot take the last place at once.
+    if (time && (booking.takenMap(data.appointments, row.id, date)[time] || 0) >= settings.perSlot) {
+      throw new HttpError(409, 'Sorry, someone has just booked that time. Please choose another one.');
+    }
+    data.appointments.push(record);
+    return [{ path: appointmentsFile(file), content: data }];
   });
-  json(res, 201, { ok: true });
+
+  let whatsappState = record.whatsappOk ? 'pending' : 'off';
+  if (record.whatsappOk && whatsapp.isConfigured(waConfig)) {
+    const { entry } = await notifyPatient(record, 'booked');
+    whatsappState = entry.status === 'sent' ? 'sent' : 'pending';
+    await updateAppointment(file, record.id, `WhatsApp ${entry.status} ${record.reference}`, (a) => { a.messages = [...(a.messages || []), entry]; }).catch((e) => console.error('Could not log WhatsApp message', e));
+  }
+  json(res, 201, { ok: true, reference: record.reference, doctor: record.doctorName, date: record.date, time: record.timeLabel, whatsapp: whatsappState });
 });
 
 route('GET', '/api/appointments', { permission: 'appointments' }, async (req, res, { url }) => {
-  const month = /^\d{4}-\d{2}$/.test(url.searchParams.get('month') || '') ? url.searchParams.get('month') : monthKey(new Date());
-  const files = await dataRepo.list('appointments/');
-  const months = files.map((f) => (f.path.match(/appointments\/(\d{4}-\d{2})\.json$/) || [])[1]).filter(Boolean).sort().reverse();
-  const items = (await readAppointments(month)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  json(res, 200, { month, months: months.includes(month) ? months : [month, ...months], appointments: items });
+  const months = await appointmentMonths();
+  const month = url.searchParams.get('month');
+  let items;
+  if (/^\d{4}-\d{2}$/.test(month || '')) items = (await readAppointments(month)).map((a) => ({ ...a, file: month }));
+  else items = await recentAppointments();
+  json(res, 200, { months: months.slice().reverse(), today: schedule.todayInClinic(), whatsapp: whatsapp.isConfigured(waConfig) ? 'connected' : 'manual', templates: whatsapp.TEMPLATES, appointments: items });
 });
 
-const STATUSES = ['new', 'contacted', 'confirmed', 'completed', 'cancelled', 'no-show'];
+const STATUSES = ['new', 'contacted', 'confirmed', 'reschedule', 'completed', 'cancelled', 'no-show'];
 route('PATCH', /^\/api\/appointments\/([\w-]+)$/, { permission: 'appointments' }, async (req, res, { user, params, body }) => {
-  const month = /^\d{4}-\d{2}$/.test(body.month || '') ? body.month : null;
-  if (!month) throw new HttpError(400, 'Missing month.');
+  const file = /^\d{4}-\d{2}$/.test(body.file || body.month || '') ? (body.file || body.month) : null;
+  if (!file) throw new HttpError(400, 'Missing month.');
   if (body.status && !STATUSES.includes(body.status)) throw new HttpError(400, 'Unknown status.');
-  let updated = null;
-  await dataRepo.commit(`Update appointment ${params[1]}`, async (repo) => {
-    const file = appointmentsFile(month);
-    const data = await repo.readJSON(file, { appointments: [] });
-    const item = (data.appointments || []).find((a) => a.id === params[1]);
-    if (!item) throw new HttpError(404, 'Appointment not found.');
-    if (body.status) item.status = body.status;
-    if (body.note) item.notes = [...(item.notes || []), { at: new Date().toISOString(), by: user.name || user.username, text: clean(body.note, 1000) }];
-    item.updatedAt = new Date().toISOString();
-    updated = item;
-    return [{ path: file, content: data }];
-  });
-  json(res, 200, { ok: true, appointment: updated });
+  if (body.notify && !whatsapp.TEMPLATES[body.notify]) throw new HttpError(400, 'Unknown message.');
+  const by = user.name || user.username;
+
+  // Changing the day or time: check the new slot first.
+  let move = null;
+  if (body.date || body.time) {
+    const { doctorsData, settings } = await bookingContext();
+    const current = (await readAppointments(file)).find((a) => a.id === params[1]);
+    if (!current) throw new HttpError(404, 'Appointment not found.');
+    const row = (doctorsData.schedule || []).find((r) => r.id === (body.scheduleId || current.scheduleId));
+    if (!row || !/^\d{4}-\d{2}-\d{2}$/.test(body.date || '') || !/^\d{2}:\d{2}$/.test(body.time || '')) throw new HttpError(400, 'Choose a doctor, day and time.');
+    const all = (await readAppointments(body.date.slice(0, 7))).filter((a) => a.id !== current.id);
+    const free = booking.freeSlots({ row, iso: body.date, exceptions: doctorsData.exceptions, settings, taken: booking.takenMap(all, row.id, body.date) });
+    if (!free.includes(body.time) && !body.force) throw new HttpError(409, 'That time is not free for this doctor. Choose another time, or tick “Book anyway”.');
+    move = { row, date: body.date, time: body.time };
+  }
+
+  let updated;
+  if (move && move.date.slice(0, 7) !== file) {
+    // Moving to another month means moving the record to another file, in one commit.
+    await dataRepo.commit(`Move appointment ${params[1]}`, async (repo) => {
+      const fromPath = appointmentsFile(file);
+      const toPath = appointmentsFile(move.date.slice(0, 7));
+      const from = await repo.readJSON(fromPath, { appointments: [] });
+      const to = await repo.readJSON(toPath, { appointments: [] });
+      const i = from.appointments.findIndex((a) => a.id === params[1]);
+      if (i === -1) throw new HttpError(404, 'Appointment not found.');
+      const [item] = from.appointments.splice(i, 1);
+      Object.assign(item, { scheduleId: move.row.id, doctorId: move.row.doctorId, doctorName: move.row.doctor, speciality: move.row.speciality, date: move.date, time: move.time, timeLabel: schedule.formatTime(move.time), updatedAt: new Date().toISOString() });
+      item.notes = [...(item.notes || []), { at: new Date().toISOString(), by, text: `Moved to ${move.date} ${move.time}` }];
+      to.appointments = [...(to.appointments || []), item];
+      updated = { ...item, file: move.date.slice(0, 7) };
+      return [{ path: fromPath, content: from }, { path: toPath, content: to }];
+    });
+  } else {
+    updated = await updateAppointment(file, params[1], `Update appointment ${params[1]}`, (item) => {
+      if (move) {
+        Object.assign(item, { scheduleId: move.row.id, doctorId: move.row.doctorId, doctorName: move.row.doctor, speciality: move.row.speciality, date: move.date, time: move.time, timeLabel: schedule.formatTime(move.time) });
+        item.notes = [...(item.notes || []), { at: new Date().toISOString(), by, text: `Moved to ${move.date} ${move.time}` }];
+      }
+      if (body.status) item.status = body.status;
+      if (body.note) item.notes = [...(item.notes || []), { at: new Date().toISOString(), by, text: clean(body.note, 1000) }];
+      if (body.markRead) item.unread = false;
+    });
+  }
+
+  // WhatsApp: a template (confirmed / update / booked again) or a free-text reply.
+  let manualUrl = null;
+  let warning = null;
+  if (body.notify || body.reply) {
+    let entry;
+    if (body.reply) {
+      const text = clean(body.reply, 2000);
+      entry = { at: new Date().toISOString(), dir: 'out', kind: 'text', text, status: 'manual', waId: '', by };
+      const open = updated.lastInboundAt && Date.now() - Date.parse(updated.lastInboundAt) < 24 * 3600 * 1000;
+      if (whatsapp.isConfigured(waConfig) && open) {
+        try { entry.waId = await whatsapp.sendText(waConfig, { to: updated.phone, text }); entry.status = 'sent'; } catch (e) { entry.status = 'failed'; entry.error = e.message.slice(0, 300); }
+      } else {
+        manualUrl = `https://wa.me/${updated.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+        if (whatsapp.isConfigured(waConfig)) warning = 'The patient has not written in the last 24 hours, so WhatsApp only allows template messages. Open WhatsApp to send this yourself, or use “Confirm” or “Ask to change”.';
+      }
+    } else {
+      const result = await notifyPatient(updated, body.notify);
+      if (result.skipped) warning = result.skipped;
+      entry = result.entry;
+      manualUrl = result.manualUrl;
+      if (entry) entry.by = by;
+    }
+    if (entry) {
+      if (entry.status === 'failed') warning = `WhatsApp could not send the message: ${entry.error}`;
+      updated = await updateAppointment(updated.file, updated.id, `WhatsApp ${entry.status} ${updated.reference || updated.id}`, (a) => { a.messages = [...(a.messages || []), entry]; });
+    }
+  }
+  json(res, 200, { ok: true, appointment: updated, manualUrl, warning });
 });
+
+// --- WhatsApp webhook ---------------------------------------------------------
+// Meta calls GET once to check the verify token, then POSTs delivery receipts and replies.
+route('GET', '/api/whatsapp/webhook', { public: true }, async (req, res, { url }) => {
+  const ok = waConfig.verifyToken && url.searchParams.get('hub.mode') === 'subscribe' && url.searchParams.get('hub.verify_token') === waConfig.verifyToken;
+  if (!ok) throw new HttpError(403, 'Verification failed.');
+  send(res, 200, String(url.searchParams.get('hub.challenge') || ''), 'text/plain; charset=utf-8');
+});
+
+const STATUS_ORDER = { manual: 0, sent: 1, delivered: 2, read: 3, failed: 4 };
+route('POST', '/api/whatsapp/webhook', { public: true, raw: true }, async (req, res, { raw }) => {
+  if (!whatsapp.verifySignature(waConfig, raw, req.headers['x-hub-signature-256'])) throw new HttpError(401, 'Bad signature.');
+  let body;
+  try { body = JSON.parse(raw.toString('utf8')); } catch { throw new HttpError(400, 'Invalid JSON.'); }
+  const { statuses, replies } = whatsapp.parseWebhook(body);
+  try {
+    if (statuses.length || replies.length) await applyWebhook(statuses, replies);
+  } catch (error) {
+    console.error('WhatsApp webhook', error); // Meta retries on non-200, which would only repeat the error.
+  }
+  json(res, 200, { ok: true });
+});
+
+async function applyWebhook(statuses, replies) {
+  const all = await recentAppointments();
+  const byMessage = new Map();
+  for (const a of all) for (const m of a.messages || []) if (m.waId) byMessage.set(m.waId, a);
+  const changes = new Map(); // file → [fn(appointments)]
+  const later = new Map(); // appointment id → thank-you message to send after saving (commits may retry)
+  const queue = (a, fn) => { if (!changes.has(a.file)) changes.set(a.file, []); changes.get(a.file).push((list) => { const item = list.find((x) => x.id === a.id); if (item) fn(item); }); };
+
+  for (const s of statuses) {
+    const a = byMessage.get(s.waId);
+    if (!a) continue;
+    queue(a, (item) => {
+      const m = (item.messages || []).find((x) => x.waId === s.waId);
+      if (m && (STATUS_ORDER[s.status] ?? 0) > (STATUS_ORDER[m.status] ?? 0)) { m.status = s.status; m[`${s.status}At`] = s.at; if (s.error) m.error = s.error; }
+    });
+  }
+  const today = schedule.todayInClinic();
+  for (const r of replies) {
+    let a = (r.appointmentId && all.find((x) => x.id === r.appointmentId)) || (r.contextId && byMessage.get(r.contextId));
+    if (!a) {
+      // A message without a button: the patient's most relevant booking.
+      const mine = all.filter((x) => x.phone === r.from).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
+      a = mine.find((x) => x.date >= today && !booking.RELEASED.has(x.status)) || mine[0];
+    }
+    if (!a || a.phone !== r.from) continue; // never let one number change another patient's booking
+    queue(a, (item) => {
+      if ((item.messages || []).some((m) => m.waId === r.waId)) return; // already recorded (Meta can repeat)
+      item.messages = [...(item.messages || []), { at: r.at, dir: 'in', kind: r.action || 'text', text: r.text, waId: r.waId, status: 'received' }];
+      item.lastInboundAt = r.at;
+      if (r.action === 'confirm' && !booking.RELEASED.has(item.status)) {
+        item.status = 'confirmed';
+        item.patientConfirmedAt = r.at;
+        later.set(item.id, { item, text: `Thank you, ${item.name.split(/\s+/)[0]}. Your appointment with ${item.doctorName} on ${longDate(item.date)} at ${item.timeLabel} is confirmed. Reference ${item.reference}.` });
+      } else if (r.action === 'cancel') {
+        item.status = 'cancelled';
+        item.cancelledBy = 'patient';
+        later.set(item.id, { item, text: `Your appointment ${item.reference} has been cancelled. Reply here or book again on devamc.com/book whenever you need us.` });
+      } else {
+        item.unread = true;
+      }
+    });
+  }
+  for (const [file, fns] of changes) {
+    await dataRepo.commit('WhatsApp updates', async (repo) => {
+      const data = await repo.readJSON(appointmentsFile(file), { appointments: [] });
+      for (const fn of fns) fn(data.appointments || []);
+      return [{ path: appointmentsFile(file), content: data }];
+    });
+  }
+  // Replies inside the 24-hour window may be free text.
+  for (const { item, text } of later.values()) {
+    const entry = { at: new Date().toISOString(), dir: 'out', kind: 'text', text, status: 'sent', waId: '' };
+    try { entry.waId = await whatsapp.sendText(waConfig, { to: item.phone, text }); } catch (e) { entry.status = 'failed'; entry.error = e.message.slice(0, 300); }
+    const file = fileMonthOf(item);
+    await updateAppointment(file, item.id, 'WhatsApp reply', (x) => { x.messages = [...(x.messages || []), entry]; }).catch((e) => console.error(e));
+  }
+}
 
 // --- users -------------------------------------------------------------------
 route('GET', '/api/users', { permission: 'users' }, async (req, res) => {
@@ -424,7 +687,9 @@ async function handleApi(req, res, url) {
       if (!ctx.user) throw new HttpError(401, 'Please sign in again.');
       if (r.options.permission && !auth.can(ctx.user, r.options.permission)) throw new HttpError(403, 'Your role does not allow this.');
     }
-    if (['POST', 'PUT', 'PATCH'].includes(req.method) && r.pattern !== '/api/admin/login' && !r.options.noBody) {
+    if (r.options.raw) {
+      ctx.raw = await readRaw(req, r.options.limit || 256 * 1024);
+    } else if (['POST', 'PUT', 'PATCH'].includes(req.method) && r.pattern !== '/api/admin/login' && !r.options.noBody) {
       if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new HttpError(415, 'Send JSON.');
       ctx.body = await readBody(req, r.options.limit || 64 * 1024);
     }

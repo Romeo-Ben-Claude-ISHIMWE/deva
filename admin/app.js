@@ -284,13 +284,17 @@
     }
     if (res.appointments) {
       const a = res.appointments;
-      boxes.push(postbox('Appointment Requests',
-        h('p', {}, h('strong', {}, `${a.new} new`), ` · ${a.thisMonth} this month`),
+      boxes.push(postbox('Appointments',
+        h('div', { class: 'appt-stats' },
+          h('a', { href: '#/appointments?view=action', class: a.new ? 'hot' : '' }, h('strong', {}, String(a.new)), 'need action'),
+          h('a', { href: '#/appointments?view=today' }, h('strong', {}, String(a.today)), 'today'),
+          h('a', { href: '#/appointments?view=upcoming' }, h('strong', {}, String(a.upcoming)), 'upcoming')),
+        res.whatsapp === 'manual' ? h('p', { class: 'help' }, icon('fab fa-whatsapp'), ' WhatsApp is in manual mode: messages open in WhatsApp for you to send.') : h('p', { class: 'help' }, icon('fab fa-whatsapp'), ' WhatsApp messages are sent automatically.'),
         a.latest.length ? h('table', { class: 'widefat' }, h('tbody', {}, a.latest.map((x) => h('tr', {},
-          h('td', {}, h('a', { href: `#/appointments?open=${encodeURIComponent(x.id)}&month=${x.createdAt.slice(0, 7)}` }, x.name), h('div', { class: 'help' }, x.doctorName || 'Any doctor')),
-          h('td', {}, h('span', { class: `status status-${x.status}` }, x.status)),
-          h('td', { class: 'hide-mobile' }, fmtDateTime(x.createdAt)))))) : h('p', {}, 'No requests yet.'),
-        h('p', {}, h('a', { href: '#/appointments' }, 'View all appointments →'))));
+          h('td', {}, h('a', { href: `#/appointments?open=${encodeURIComponent(x.id)}&file=${x.file}` }, x.name), x.unread ? h('span', { class: 'badge', style: 'margin-left:6px' }, 'reply') : null, h('div', { class: 'help' }, x.doctorName || 'Any doctor')),
+          h('td', {}, x.date ? `${fmtDate(x.date)}${x.time ? ` · ${fmtTime(x.time)}` : ''}` : '—'),
+          h('td', {}, h('span', { class: `status status-${x.status}` }, STATUS_LABELS[x.status] || x.status)))))) : h('p', {}, 'No bookings yet.'),
+        h('p', {}, h('a', { href: '#/appointments' }, 'Open appointments →'))));
     }
     if (res.recentPosts) {
       boxes.push(postbox('Recent Posts', h('ul', { style: 'margin:0;padding-left:18px' }, res.recentPosts.map((p) => h('li', {}, h('a', { href: `#/posts/${p.id}` }, p.title), ' ', h('span', { class: 'help' }, `${fmtDate(p.date)}${p.status === 'draft' ? ' — Draft' : ''}`)))),
@@ -871,6 +875,7 @@
     const { data } = await load('settings', true);
     const s = clone(data);
     s.seo = s.seo || {};
+    s.booking = { enabled: true, slotMinutes: 30, perSlot: 1, daysAhead: 30, leadMinutes: 60, countryCode: '250', intro: '', ...(s.booking || {}) };
     return shell('settings', h('div', {}, h('h1', {}, 'Settings'),
       postbox('General', h('div', { class: 'grid2' }, field('Site name', input(s, 'siteName')), field('Tagline', input(s, 'tagline'))),
         field('Footer text', textarea(s, 'footerAbout')), field('Copyright line', input(s, 'copyright'), 'The year is added automatically.'),
@@ -883,6 +888,17 @@
         () => ({ network: 'facebook', url: '' }), 'Add profile', (x) => x.network)),
       postbox('Insurance partners', h('p', { class: 'help' }, 'Shown on the homepage as a row of logos.'), repeater(s.insurances, (x) => h('div', { class: 'grid2' }, field('Name', input(x, 'name')), field('Logo', imageField(x, 'logo'))),
         () => ({ name: '', logo: '' }), 'Add partner', (x) => x.name || 'New partner')),
+      postbox('Online booking',
+        checkbox(s.booking, 'enabled', 'Patients can book online at devamc.com/book'),
+        h('div', { class: 'grid3' },
+          field('Appointment length', select(s.booking, 'slotMinutes', [[10, '10 minutes'], [15, '15 minutes'], [20, '20 minutes'], [30, '30 minutes'], [45, '45 minutes'], [60, '1 hour'], [90, '1½ hours'], [120, '2 hours']], { numeric: true })),
+          field('Patients per time slot', input(s.booking, 'perSlot', { type: 'number', min: 1, max: 20 }), 'Usually 1.'),
+          field('Book up to (days ahead)', input(s.booking, 'daysAhead', { type: 'number', min: 1, max: 120 }))),
+        h('div', { class: 'grid2' },
+          field('Minimum notice (minutes)', input(s.booking, 'leadMinutes', { type: 'number', min: 0, max: 2880 }), 'Times sooner than this today are not offered. 60 = one hour.'),
+          field('Country code for local numbers', input(s.booking, 'countryCode', { maxlength: 3 }), '250 turns 0788… into +250788….')),
+        field('Text at the top of the booking page', textarea(s.booking, 'intro', { rows: 2, maxlength: 400 })),
+        h('p', { class: 'help' }, 'Doctors’ hours and leave come from Doctors → Schedule. WhatsApp: ', state.session.whatsapp === 'connected' ? 'connected, messages go out automatically.' : 'manual mode (not connected). See README-WHATSAPP.md.')),
       postbox('Search engines & sharing', h('div', { class: 'grid2' }, field('Homepage title', input(s.seo, 'title')), field('Title when shared', input(s.seo, 'ogTitle'))),
         field('Default description', textarea(s.seo, 'description', { rows: 2 })), field('Share image', imageField(s.seo, 'ogImage')),
         field('Google Analytics ID', input(s, 'analyticsId'), 'e.g. G-XXXXXXX. The current UA- ID is from Universal Analytics, which Google retired in 2024.')),
@@ -918,60 +934,139 @@
   }
 
   // ------------------------------------------------------------------ appointments
-  const STATUS_LABELS = { new: 'New', contacted: 'Contacted', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled', 'no-show': 'No-show' };
+  const STATUS_LABELS = { new: 'New', contacted: 'Contacted', confirmed: 'Confirmed', reschedule: 'Wants new time', completed: 'Completed', cancelled: 'Cancelled', 'no-show': 'No-show' };
+  const WA_TICKS = { manual: ['far fa-paper-plane', 'Opened in WhatsApp by staff'], sent: ['fas fa-check', 'Sent'], delivered: ['fas fa-check-double', 'Delivered'], read: ['fas fa-check-double wa-read', 'Read'], failed: ['fas fa-exclamation-triangle wa-failed', 'Not delivered'], received: ['fas fa-reply', 'Patient replied'] };
+  const waState = (a) => {
+    const msgs = a.messages || [];
+    const lastIn = [...msgs].reverse().find((m) => m.dir === 'in');
+    const lastOut = [...msgs].reverse().find((m) => m.dir === 'out');
+    if (a.unread && lastIn) return { key: 'received', label: `Replied: “${lastIn.text.slice(0, 40)}”` };
+    if (!a.whatsappOk) return { key: '', label: 'No WhatsApp (patient opted out)' };
+    if (!lastOut) return { key: '', label: 'No message sent yet' };
+    return { key: lastOut.status, label: `${WA_TICKS[lastOut.status] ? WA_TICKS[lastOut.status][1] : lastOut.status}: ${lastOut.kind === 'text' ? 'reply' : lastOut.kind} message` };
+  };
+  const waIcon = (a) => { const s = waState(a); return s.key ? h('span', { class: 'wa-tick', title: s.label }, icon(WA_TICKS[s.key][0]), h('span', { class: 'sr-only' }, s.label)) : h('span', { class: 'help', title: s.label }, '—'); };
+  const whenLabel = (a, todayIso) => (a.date ? `${a.date === todayIso ? 'Today' : fmtDate(a.date)}${a.time ? ` · ${fmtTime(a.time)}` : ''}` : 'No date yet');
+  const isReleased = (a) => a.status === 'cancelled' || a.status === 'no-show';
+  const needsAction = (a) => a.status === 'new' || a.status === 'reschedule' || a.unread;
+
   async function viewAppointments(params) {
     const month = params.get('month') || '';
     const res = await api('GET', `/api/appointments${month ? `?month=${encodeURIComponent(month)}` : ''}`);
-    let filter = params.get('status') || 'all';
+    const todayIso = res.today;
+    const views = {
+      action: ['Needs action', (a) => needsAction(a)],
+      today: ['Today', (a) => a.date === todayIso && !isReleased(a)],
+      upcoming: ['Upcoming', (a) => a.date && a.date >= todayIso && !isReleased(a)],
+      all: [month ? 'This month' : 'All recent', () => true],
+    };
+    let view = views[params.get('view')] ? params.get('view') : (month ? 'all' : (res.appointments.some(needsAction) ? 'action' : 'upcoming'));
     let q = '';
     const tableWrap = h('div');
+    const sortKey = (a) => `${a.date || '9999'} ${a.time || '99'} ${a.createdAt}`;
     const draw = () => {
-      const rows = res.appointments.filter((a) => (filter === 'all' || a.status === filter) && (!q || `${a.name} ${a.phone} ${a.email} ${a.doctorName}`.toLowerCase().includes(q.toLowerCase())));
-      tableWrap.replaceChildren(listTable({ rows, empty: 'No appointment requests for this month.', columns: [
-        { label: 'Patient', render: (a) => [h('a', { class: 'row-title', href: '#', onclick: (e) => { e.preventDefault(); openAppointment(a); } }, a.name), h('div', { class: 'help' }, a.phone)] },
-        { label: 'Doctor / department', cls: 'hide-mobile', render: (a) => a.doctorName || a.department || 'Any' },
-        { label: 'Preferred date', cls: 'hide-mobile', render: (a) => (a.preferredDate ? fmtDate(a.preferredDate) : '—') },
-        { label: 'Received', render: (a) => fmtDateTime(a.createdAt) },
+      const rows = res.appointments.filter(views[view][1]).filter((a) => !q || `${a.name} ${a.phone} ${a.email} ${a.doctorName} ${a.reference}`.toLowerCase().includes(q.toLowerCase()))
+        .sort((a, b) => (view === 'all' ? b.createdAt.localeCompare(a.createdAt) : sortKey(a).localeCompare(sortKey(b))));
+      tableWrap.replaceChildren(listTable({ rows, empty: view === 'action' ? 'Nothing needs your attention. New bookings and patient replies appear here.' : 'No appointments here.', columns: [
+        { label: 'When', render: (a) => [h('strong', {}, whenLabel(a, todayIso)), a.date && a.date < todayIso ? h('div', { class: 'help' }, 'Past') : null] },
+        { label: 'Patient', render: (a) => [h('a', { class: 'row-title', href: '#', onclick: (e) => { e.preventDefault(); openAppointment(a); } }, a.name), a.unread ? h('span', { class: 'badge', style: 'margin-left:6px' }, 'new reply') : null, h('div', { class: 'help' }, a.phone)] },
+        { label: 'Doctor', cls: 'hide-mobile', render: (a) => [a.doctorName || a.department || 'Any doctor', a.speciality ? h('div', { class: 'help' }, a.speciality) : null] },
+        { label: 'WhatsApp', render: (a) => waIcon(a) },
         { label: 'Status', render: (a) => h('span', { class: `status status-${a.status}` }, STATUS_LABELS[a.status] || a.status) },
+        { label: 'Ref', cls: 'hide-mobile', render: (a) => h('code', {}, a.reference || '—') },
       ] }));
     };
+
+    const replace = (updated) => { const i = res.appointments.findIndex((x) => x.id === updated.id); if (i >= 0) res.appointments[i] = updated; else res.appointments.push(updated); newCount = res.appointments.filter(needsAction).length; draw(); };
+    const act = (a, body, close) => guard(async () => {
+      const out = await api('PATCH', `/api/appointments/${encodeURIComponent(a.id)}`, { file: a.file, ...body });
+      replace(out.appointment);
+      if (out.manualUrl) { window.open(out.manualUrl, '_blank', 'noopener'); toast('WhatsApp opened with the message ready. Press send there.'); }
+      else if (out.warning) toast(out.warning, true);
+      else toast(body.notify || body.reply ? 'WhatsApp message sent.' : 'Appointment updated.');
+      if (close) close();
+      openAppointment(out.appointment);
+    });
+
     const openAppointment = (a) => {
+      document.querySelectorAll('.modal-backdrop').forEach((m) => m.remove());
       const close = () => bd.remove();
+      const digits = a.phone.replace(/\D/g, '');
+      const reply = { v: '' };
       const note = { v: '' };
-      const setStatus = (status) => guard(async () => {
-        const out = await api('PATCH', `/api/appointments/${encodeURIComponent(a.id)}`, { month: res.month, status, note: note.v || undefined });
-        Object.assign(a, out.appointment); toast('Appointment updated.'); close(); draw();
-        if (status !== 'new') newCount = Math.max(0, newCount - (a.status === 'new' ? 0 : 0));
-      });
-      const phoneDigits = a.phone.replace(/[^\d+]/g, '');
-      const wa = phoneDigits.replace(/\D/g, '').replace(/^0/, '250');
-      const bd = h('div', { class: 'modal-backdrop', onclick: (e) => { if (e.target === bd) close(); } }, h('div', { class: 'modal small', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Appointment request' },
-        h('header', {}, h('h2', {}, a.name), h('button', { type: 'button', 'aria-label': 'Close', onclick: close }, '×')),
-        h('div', { class: 'body' },
-          h('p', {}, h('span', { class: `status status-${a.status}` }, STATUS_LABELS[a.status]), ' ', h('a', { class: 'button button-small', href: `tel:${phoneDigits}` }, icon('fas fa-phone'), ' Call'), ' ',
-            h('a', { class: 'button button-small', href: `https://wa.me/${wa}`, target: '_blank', rel: 'noopener' }, icon('fab fa-whatsapp'), ' WhatsApp'), a.email ? [' ', h('a', { class: 'button button-small', href: `mailto:${a.email}` }, icon('far fa-envelope'), ' Email')] : null),
-          h('dl', { class: 'detail-list' },
-            h('dt', {}, 'Phone'), h('dd', {}, a.phone), h('dt', {}, 'Email'), h('dd', {}, a.email || '—'),
-            h('dt', {}, 'Doctor'), h('dd', {}, a.doctorName || 'Any doctor'), a.department ? [h('dt', {}, 'Department'), h('dd', {}, a.department)] : null,
-            h('dt', {}, 'Preferred date'), h('dd', {}, a.preferredDate ? fmtDate(a.preferredDate) : '—'),
-            h('dt', {}, 'Message'), h('dd', { style: 'white-space:pre-wrap' }, a.message || '—'),
-            h('dt', {}, 'Received'), h('dd', {}, fmtDateTime(a.createdAt)), h('dt', {}, 'Sent from'), h('dd', {}, a.page || '—')),
-          (a.notes || []).length ? [h('h2', {}, 'Notes'), h('ul', { class: 'notes' }, a.notes.map((n) => h('li', {}, n.text, h('small', {}, `${n.by} · ${fmtDateTime(n.at)}`))))] : null,
-          field('Add a note', h('textarea', { rows: 2, oninput: (e) => { note.v = e.target.value; } }), 'Notes are only visible in the dashboard.')),
-        h('footer', { style: 'flex-wrap:wrap' }, ['contacted', 'confirmed', 'completed', 'cancelled', 'no-show'].map((st) => h('button', { type: 'button', class: st === 'confirmed' ? 'button-primary' : 'button', onclick: () => setStatus(st) }, `Mark ${STATUS_LABELS[st].toLowerCase()}`)),
-          h('button', { type: 'button', class: 'button', onclick: () => (note.v ? setStatus(a.status) : toast('Write a note first.', true)) }, 'Save note'))));
+      const lastIn = (a.messages || []).filter((m) => m.dir === 'in').pop();
+      const windowOpen = lastIn && Date.now() - Date.parse(lastIn.at) < 24 * 3600 * 1000;
+      const timeline = (a.messages || []).length ? h('ul', { class: 'wa-thread' }, a.messages.map((m) => h('li', { class: `wa-msg ${m.dir}` },
+        h('div', { class: 'wa-bubble' }, m.text),
+        h('small', {}, `${m.dir === 'in' ? 'Patient' : (m.by || 'Automatic')} · ${fmtDateTime(m.at)}`, m.dir === 'out' && WA_TICKS[m.status] ? [' · ', icon(WA_TICKS[m.status][0]), ` ${WA_TICKS[m.status][1]}`] : null, m.error ? ` · ${m.error}` : '')))) : h('p', { class: 'help' }, a.whatsappOk ? 'No WhatsApp messages yet.' : 'The patient asked not to be contacted on WhatsApp. Please call them.');
+
+      // Move to another day or time: loads that doctor's free slots.
+      const moveBox = h('div', { class: 'move-box', hidden: true });
+      const openMove = async () => {
+        moveBox.hidden = false;
+        if (!a.scheduleId) { moveBox.replaceChildren(h('p', { class: 'help' }, 'This request has no doctor schedule. Set the day and time in a note, or ask the patient to book online.')); return; }
+        moveBox.replaceChildren(h('p', { class: 'help' }, 'Loading free times…'));
+        const av = await guard(() => fetch(`/api/availability?scheduleId=${encodeURIComponent(a.scheduleId)}`).then((r) => r.json()));
+        if (!av) return;
+        const form = { date: '', time: '', force: false };
+        const days = av.days.filter((d) => d.slots.length);
+        const timeSel = h('select', { 'aria-label': 'Time', onchange: (e) => { form.time = e.target.value; } });
+        const fillTimes = () => { const d = days.find((x) => x.date === form.date); timeSel.replaceChildren(...(d ? d.slots : []).map((t2) => h('option', { value: t2 }, fmtTime(t2)))); form.time = timeSel.value; };
+        const daySel = h('select', { 'aria-label': 'Day', onchange: (e) => { form.date = e.target.value; fillTimes(); } }, days.map((d) => h('option', { value: d.date }, `${fmtDate(d.date)} (${d.slots.length} free)`)));
+        form.date = daySel.value; fillTimes();
+        moveBox.replaceChildren(days.length ? h('div', {},
+          h('div', { class: 'grid2' }, field('New day', daySel), field('New time', timeSel)),
+          h('p', {}, h('button', { type: 'button', class: 'button-primary', onclick: () => act(a, { date: form.date, time: form.time, status: 'confirmed', notify: 'confirmed' }, close) }, 'Move and send confirmation'), ' ',
+            h('button', { type: 'button', class: 'button', onclick: () => act(a, { date: form.date, time: form.time }, close) }, 'Move without messaging'))) : h('p', { class: 'help' }, 'No free times in the coming weeks for this doctor.'));
+      };
+
+      const bd = h('div', { class: 'modal-backdrop', onclick: (e) => { if (e.target === bd) close(); } }, h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Appointment ${a.reference || ''}` },
+        h('header', {}, h('h2', {}, a.name, ' ', h('span', { class: `status status-${a.status}` }, STATUS_LABELS[a.status] || a.status)), h('button', { type: 'button', 'aria-label': 'Close', onclick: close }, '×')),
+        h('div', { class: 'body appt-body' },
+          h('div', { class: 'appt-left' },
+            h('p', { class: 'appt-when' }, icon('far fa-calendar-check'), ' ', whenLabel(a, todayIso), ' · ', a.doctorName || 'Any doctor'),
+            h('p', {}, h('a', { class: 'button button-small', href: `tel:+${digits}` }, icon('fas fa-phone'), ' Call'), ' ',
+              h('a', { class: 'button button-small', href: `https://wa.me/${digits}`, target: '_blank', rel: 'noopener' }, icon('fab fa-whatsapp'), ' Open chat'),
+              a.email ? [' ', h('a', { class: 'button button-small', href: `mailto:${a.email}` }, icon('far fa-envelope'), ' Email')] : null),
+            h('dl', { class: 'detail-list' },
+              h('dt', {}, 'Reference'), h('dd', {}, h('code', {}, a.reference || '—')),
+              h('dt', {}, 'Phone'), h('dd', {}, a.phone, a.whatsappOk ? '' : ' (no WhatsApp)'),
+              h('dt', {}, 'Email'), h('dd', {}, a.email || '—'),
+              h('dt', {}, 'Reason'), h('dd', { style: 'white-space:pre-wrap' }, a.message || '—'),
+              h('dt', {}, 'Booked'), h('dd', {}, `${fmtDateTime(a.createdAt)} via ${a.source === 'booking-page' ? 'online booking' : (a.page || 'website form')}`),
+              a.patientConfirmedAt ? [h('dt', {}, 'Patient confirmed'), h('dd', {}, fmtDateTime(a.patientConfirmedAt))] : null),
+            h('h3', { class: 'appt-h' }, 'Actions'),
+            h('div', { class: 'appt-actions' },
+              h('button', { type: 'button', class: 'button-primary', onclick: () => act(a, { status: 'confirmed', notify: 'confirmed', markRead: true }) }, icon('fas fa-check'), ' Confirm & message patient'),
+              h('button', { type: 'button', class: 'button', onclick: () => act(a, { status: 'reschedule', notify: 'update', markRead: true }) }, icon('fas fa-exchange-alt'), ' Ask to change time'),
+              h('button', { type: 'button', class: 'button', onclick: openMove }, icon('far fa-calendar-alt'), ' Move to another time'),
+              (a.messages || []).some((m) => m.kind === 'booked' && m.status !== 'failed') ? null : h('button', { type: 'button', class: 'button', onclick: () => act(a, { notify: 'booked' }) }, icon('fab fa-whatsapp'), ' Send booking message')),
+            moveBox,
+            h('div', { class: 'grid2', style: 'margin-top:12px' },
+              field('Status', select(a, 'status', Object.entries(STATUS_LABELS), { onchange: undefined, after: (v) => act(a, { status: v }) })),
+              h('div', { class: 'field' }, h('label', {}, 'Staff note', h('textarea', { rows: 2, oninput: (e) => { note.v = e.target.value; } })), h('button', { type: 'button', class: 'button button-small', onclick: () => (note.v.trim() ? act(a, { note: note.v }) : toast('Write a note first.', true)) }, 'Save note'))),
+            (a.notes || []).length ? h('ul', { class: 'notes' }, a.notes.map((n) => h('li', {}, n.text, h('small', {}, `${n.by} · ${fmtDateTime(n.at)}`)))) : null),
+          h('div', { class: 'appt-right' },
+            h('h3', { class: 'appt-h' }, icon('fab fa-whatsapp'), ' WhatsApp'),
+            timeline,
+            a.whatsappOk ? h('div', { class: 'wa-reply' },
+              h('textarea', { rows: 2, placeholder: windowOpen ? 'Write a reply…' : 'Write a message (opens WhatsApp to send)…', 'aria-label': 'Reply', oninput: (e) => { reply.v = e.target.value; } }),
+              h('button', { type: 'button', class: 'button-primary', onclick: () => (reply.v.trim() ? act(a, { reply: reply.v, markRead: true }) : toast('Write a message first.', true)) }, 'Send'),
+              h('p', { class: 'help' }, res.whatsapp === 'connected' ? (windowOpen ? 'The patient wrote in the last 24 hours, so you can reply freely.' : 'More than 24 hours since the patient wrote: WhatsApp will open for you to send it from the clinic phone.') : 'Manual mode: WhatsApp opens with your message ready to send.')) : null,
+            a.unread ? h('p', {}, h('button', { type: 'button', class: 'button button-small', onclick: () => act(a, { markRead: true }) }, 'Mark reply as handled')) : null))));
       document.body.append(bd);
     };
+
     draw();
-    const count = (s) => res.appointments.filter((a) => s === 'all' || a.status === s).length;
-    const tabs = h('ul', { class: 'subsubsub' }, [['all', 'All'], ...Object.entries(STATUS_LABELS)].map(([k, label], i) => h('li', {}, i ? ' | ' : '',
-      h('a', { href: '#', class: filter === k ? 'current' : '', onclick: (e) => { e.preventDefault(); filter = k; tabs.querySelectorAll('a').forEach((x) => x.classList.remove('current')); e.target.classList.add('current'); draw(); } }, `${label} (${count(k)})`))));
-    const monthSel = h('select', { 'aria-label': 'Month', onchange: (e) => { location.hash = `#/appointments?month=${e.target.value}`; } },
-      res.months.map((m) => h('option', { value: m }, new Date(`${m}-15T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))));
-    monthSel.value = res.month;
-    newCount = res.month === new Date().toISOString().slice(0, 7) ? count('new') : newCount;
-    const main = shell('appointments', h('div', {}, h('h1', {}, 'Appointment Requests'),
-      h('p', { class: 'help' }, 'Requests sent from the website’s booking forms. Call the patient to confirm, then update the status.'),
+    const tabs = h('ul', { class: 'subsubsub' }, Object.entries(views).map(([k, [label, fn]], i) => h('li', {}, i ? ' | ' : '',
+      h('a', { href: '#', class: view === k ? 'current' : '', onclick: (e) => { e.preventDefault(); view = k; tabs.querySelectorAll('a').forEach((x) => x.classList.remove('current')); e.target.classList.add('current'); draw(); } }, `${label} (${res.appointments.filter(fn).length})`))));
+    const monthSel = h('select', { 'aria-label': 'Month', onchange: (e) => { location.hash = e.target.value ? `#/appointments?month=${e.target.value}&view=all` : '#/appointments'; } },
+      h('option', { value: '' }, 'Recent and upcoming'), res.months.map((m) => h('option', { value: m }, new Date(`${m}-15T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))));
+    monthSel.value = month;
+    newCount = res.appointments.filter(needsAction).length;
+    const main = shell('appointments', h('div', {}, h('h1', {}, 'Appointments', h('a', { class: 'button page-title-action', href: '/book', target: '_blank', rel: 'noopener' }, 'Open booking page'),
+      h('span', { class: `wa-mode ${res.whatsapp}` }, icon('fab fa-whatsapp'), res.whatsapp === 'connected' ? ' WhatsApp connected' : ' WhatsApp: manual mode')),
+      res.whatsapp === 'manual' ? h('div', { class: 'notice warn' }, h('p', {}, 'WhatsApp Business API is not connected yet, so patients do not get automatic messages. Use “Send booking message” or “Confirm & message patient”: WhatsApp opens with the message written for you. See README-WHATSAPP.md to connect it.')) : null,
       h('div', { class: 'tablenav' }, tabs, h('div', {}, monthSel, ' ', searchBox(q, (v) => { q = v; draw(); }))), tableWrap));
     const open = params.get('open');
     if (open) { const a = res.appointments.find((x) => x.id === open); if (a) openAppointment(a); }

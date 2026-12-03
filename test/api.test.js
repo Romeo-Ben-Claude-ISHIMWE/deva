@@ -14,6 +14,19 @@ const contentDir = path.join(tmp, 'site');
 const dataDir = path.join(tmp, 'data');
 fs.mkdirSync(path.join(contentDir, 'content'), { recursive: true });
 for (const f of fs.readdirSync(path.join(repoRoot, 'content'))) fs.copyFileSync(path.join(repoRoot, 'content', f), path.join(contentDir, 'content', f));
+// Fixed test schedule, independent of what staff have saved: Dr. Odile (19) works Wednesdays only, 09:00–11:00.
+{
+  const file = path.join(contentDir, 'content', 'doctors.json');
+  const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const row = d.schedule.find((r) => r.doctorId === 19);
+  row.week = { mon: [], tue: [], wed: [{ start: '09:00', end: '11:00' }], thu: [], fri: [], sat: [], sun: [] };
+  d.exceptions = [];
+  fs.writeFileSync(file, JSON.stringify(d, null, 2));
+  const settingsFile = path.join(contentDir, 'content', 'settings.json');
+  const s = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+  s.booking = { enabled: true, slotMinutes: 30, daysAhead: 30, perSlot: 1, leadMinutes: 0, countryCode: '250' };
+  fs.writeFileSync(settingsFile, JSON.stringify(s, null, 2));
+}
 
 const ownerPassword = 'owner-password-123';
 const hash = execFileSync(process.execPath, ['-e', `process.stdout.write(require('${path.join(repoRoot, 'lib/auth.js').replace(/\\/g, '/')}').hashPassword('${ownerPassword}'))`]).toString();
@@ -98,7 +111,7 @@ test('roles: receptionist sees appointments but cannot edit content or users', a
   assert.equal(public1.status, 201);
   const bot = await fetch(`${base}/api/appointments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Bot', phone: '+250 788 000 000', website: 'spam' }) });
   assert.equal(bot.status, 200);
-  // Dr. Odile Murekatete (19) does not work on Mondays; 2030-01-07 is a Monday.
+  // Dr. Odile Murekatete (19) works Wednesdays only in this test; 2030-01-07 is a Monday.
   const monday = await fetch(`${base}/api/appointments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Jane Patient', phone: '+250 788 000 000', doctorId: 19, preferredDate: '2030-01-07' }) });
   assert.equal(monday.status, 400);
   assert.match((await monday.json()).error, /not available/);
@@ -114,12 +127,12 @@ test('roles: receptionist sees appointments but cannot edit content or users', a
   assert.equal(list.data.appointments.length, 1);
   const appt = list.data.appointments[0];
   assert.equal(appt.doctorName, 'Dr. Odile MUREKATETE');
-  const upd = await desk('PATCH', `/api/appointments/${appt.id}`, { month: list.data.month, status: 'confirmed', note: 'Booked Wed 10:00' });
+  const upd = await desk('PATCH', `/api/appointments/${appt.id}`, { file: appt.file, status: 'confirmed', note: 'Booked Wed 10:00' });
   assert.equal(upd.status, 200);
   assert.equal(upd.data.appointment.status, 'confirmed');
   assert.equal((await desk('PUT', '/api/content/home', { data: {} })).status, 403);
   assert.equal((await desk('GET', '/api/users')).status, 403);
-  assert.equal((await desk('PATCH', `/api/appointments/${appt.id}`, { month: list.data.month, status: 'done' }, { 'X-Requested-With': '' })).status, 403);
+  assert.equal((await desk('PATCH', `/api/appointments/${appt.id}`, { file: appt.file, status: 'done' }, { 'X-Requested-With': '' })).status, 403);
 
   // Deactivating the user ends their session immediately.
   const uid = created.data.user.id;

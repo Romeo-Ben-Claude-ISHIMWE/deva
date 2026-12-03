@@ -42,7 +42,7 @@ function topBar(s) {
   if (wa) icons.push(`<li><a href="${esc(wa)}" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fab fa-whatsapp"></i></a></li>`);
   return `<div class="top-bar-area header-variant-10"><div class="container"><div class="row"><div class="col-lg-12"><div class="top-bar-inner">
 <div class="left-content"><ul class="social-icons">${icons.join('')}</ul></div>
-<div class="right-content"><ul><li><div class="btn-wrapper"><a class="boxed-btn reverse-color" href="/contact">Book Appointment</a></div></li></ul></div>
+<div class="right-content"><ul><li><div class="btn-wrapper"><a class="boxed-btn reverse-color" href="/book">Book Appointment</a></div></li></ul></div>
 </div></div></div></div></div>`;
 }
 
@@ -164,6 +164,7 @@ ${compact ? '' : row(`<select class="form-control" name="doctorId"><option value
 ${compact ? '' : row(`<input class="form-control" name="preferredDate" type="date" aria-label="Preferred date" min="${ctx.buildDate}"/><div class="deva-date-hint" aria-live="polite"></div>`)}
 ${compact ? '' : scheduleData(ctx, ctx.schedule)}
 <div class="form-group textarea"><textarea class="form-control" name="message" placeholder="How can we help?" rows="${compact ? 5 : 6}" maxlength="2000"></textarea></div>
+<div class="form-group"><label class="deva-wa-ok"><input type="checkbox" name="whatsappOk" checked/> Contact me on WhatsApp</label></div>
 <div class="btn-wrapper"><button class="boxed-btn lawyer-page" type="submit">${esc(buttonLabel)}</button></div>
 </form>`;
 }
@@ -317,7 +318,9 @@ ${sp ? `<p class="margin-top-20"><a href="${href(specialtyUrl(sp))}">More in ${e
 <div class="row margin-top-60">
 <div class="col-lg-7">${d.bio ? `<div class="description-wrap"><h3 class="title">About ${esc(d.name)}</h3>${d.bio}</div>` : ''}
 ${rows.length ? `<h3 class="title margin-top-40">Availability</h3>${scheduleBlock(ctx, rows, 'doctor')}` : ''}</div>
-<div class="col-lg-5"><div class="right-content-wrap deva-form-card">${appointmentForm(ctx, { title: `Book with ${d.name}`, doctorId: d.id })}</div></div>
+<div class="col-lg-5"><div class="right-content-wrap deva-form-card deva-book-card">${rows.length && (ctx.settings.booking || {}).enabled !== false
+  ? `<h3 class="title">Book with ${esc(d.name)}</h3><p>Pick a free day and time online. You will get a WhatsApp message to confirm.</p><div class="btn-wrapper"><a class="boxed-btn lawyer-page" href="/book?doctor=${d.id}">See free times &amp; book</a></div><p class="deva-book-alt">Prefer to talk? Call <a href="${telHref(d.bookingPhone || ctx.settings.phone)}">${esc(d.bookingPhone || ctx.settings.phone)}</a></p>`
+  : appointmentForm(ctx, { title: `Book with ${d.name}`, doctorId: d.id })}</div></div>
 </div>
 </div></div></div></div></section>`;
   return page(ctx, { url: doctorUrl(d), title: d.name, description: d.metaDescription || words(d.shortDescription, 30), image: d.photo, crumbs: [['Doctors', '/doctors']], main });
@@ -378,6 +381,36 @@ ${related.length ? `<div class="related-post-area margin-top-40"><div class="sec
   return page(ctx, { url, title: p.title, description: p.metaDescription || p.excerpt, image: p.image, crumbs: [['Blog', '/blog']], main });
 }
 
+// Online booking: choose a doctor, a free day and a time slot, then enter details.
+// The page is static; /assets/frontend/js/deva-booking.js asks /api/availability for free times.
+function renderBook(ctx) {
+  const s = ctx.settings;
+  const bk = s.booking || {};
+  const photoOf = (row) => { const d = ctx.allDoctors.find((x) => x.id === row.doctorId); return d ? d.photo : ''; };
+  const rows = ctx.schedule.filter((r) => sched.DAY_KEYS.some((k) => sched.toWeek(r)[k].length) || ctx.exceptions.some((e) => e.scheduleId === r.id && e.kind === 'hours'));
+  const data = rows.map((r) => {
+    const d = ctx.allDoctors.find((x) => x.id === r.doctorId);
+    return { scheduleId: r.id, doctor: r.doctor, speciality: r.speciality, doctorId: r.doctorId, photo: photoOf(r), designation: d ? d.designation : '', profile: d && d.published !== false ? doctorUrl(d) : '' };
+  });
+  const json = JSON.stringify({ doctors: data, phone: s.phone, whatsapp: s.whatsapp, timeZone: sched.CLINIC_TIME_ZONE }).replace(/</g, '\\u003c');
+  const main = bk.enabled === false
+    ? `<section class="padding-top-100 padding-bottom-100"><div class="container"><p>Online booking is closed at the moment. Please call <a href="${telHref(s.phone)}">${esc(s.phone)}</a>.</p></div></section>`
+    : `<section class="deva-book padding-top-60 padding-bottom-100"><div class="container">
+<script type="application/json" id="deva-book-data">${json}</script>
+<p class="deva-book-intro">${esc(bk.intro || 'Choose a doctor, then a day and time that suit you.')}</p>
+<ol class="deva-steps" aria-label="Booking steps"><li data-step="1">Doctor</li><li data-step="2">Day</li><li data-step="3">Time</li><li data-step="4">Your details</li></ol>
+<div class="deva-book-grid">
+<div class="deva-book-main" id="deva-book-app" aria-live="polite">
+<noscript><p>Online booking needs JavaScript. Please call <a href="${telHref(s.phone)}">${esc(s.phone)}</a> to book.</p></noscript>
+<div class="deva-book-loading">Loading doctors…</div>
+</div>
+<aside class="deva-book-summary" aria-label="Your booking"><h4>Your booking</h4><dl id="deva-book-summary"><dt>Doctor</dt><dd>—</dd><dt>Day</dt><dd>—</dd><dt>Time</dt><dd>—</dd></dl>
+<p class="deva-book-help">Need help? Call <a href="${telHref(s.phone)}">${esc(s.phone)}</a></p></aside>
+</div></div></section>`;
+  return page(ctx, { url: '/book', title: 'Book an Appointment', description: `Book an appointment online at ${s.siteName}: choose a doctor, a free day and time, and confirm on WhatsApp.`, crumbs: [], main,
+    scripts: '<script src="/assets/frontend/js/deva-booking.js" defer></script>' });
+}
+
 function renderContact(ctx) {
   const main = `<div class="inner-contact-section padding-top-120 padding-bottom-60"><div class="container"><div class="row">${contactItems(ctx.settings, 'page')}</div></div></div>
 <div class="lawyer-contact-area padding-bottom-120" id="appointment"><div class="container"><div class="row justify-content-center"><div class="col-lg-8"><div class="right-content-wrap">${appointmentForm(ctx, { title: 'Request an appointment' })}</div></div></div></div></div>`;
@@ -397,6 +430,7 @@ function buildContext(content, now = new Date()) {
     home: content.home || {},
     specialties: doctorsData.specialties || [],
     doctors: (doctorsData.doctors || []).filter((d) => d.published !== false).sort(byOrder),
+    allDoctors: doctorsData.doctors || [],
     schedule: doctorsData.schedule || [],
     exceptions: doctorsData.exceptions || [],
     buildDate: sched.addDays(sched.todayInClinic(now), -1),
@@ -445,6 +479,7 @@ function renderSite(content, options = {}) {
   for (const t of tags.values()) add(`/blog-tags/${t.slug}`, page(ctx, { url: `/blog-tags/${t.slug}`, title: `Tag: ${t.name.trim()}`, crumbs: [['Blog', '/blog']], main: blogListMain(ctx, t.posts) }));
 
   add('/contact', renderContact(ctx));
+  add('/book', renderBook(ctx));
   for (const p of ctx.pages) {
     add(`/${p.slug}`, page(ctx, { url: `/${p.slug}`, title: p.title, description: p.metaDescription, crumbs: [], main: p.html || '' }));
   }

@@ -6,7 +6,7 @@
       "description": "Pediatric care from birth to teens: well checks, vaccines, illness treatment, growth tracking, and parent guidance—delivered with compassion in a caring clinic.",
       "image": "/assets/uploads/media-uploader/untitled-design-81753086965.jpg",
       "primaryLabel": "Book Appointment",
-      "primaryUrl": "/contact",
+      "primaryUrl": "/book",
       "secondaryLabel": "Read More",
       "secondaryUrl": "/clinic"
     },
@@ -16,7 +16,7 @@
       "description": "Our expert hair transplantation services at Deva Medical Center offer natural, long-lasting solutions to hair loss, helping you regain your confidence with a fuller head of hair.",
       "image": "/assets/uploads/media-uploader/untitled-design-61753086057.jpg",
       "primaryLabel": "Book Appointment",
-      "primaryUrl": "/contact",
+      "primaryUrl": "/book",
       "secondaryLabel": "Read More",
       "secondaryUrl": "/hair-transplantation"
     },
@@ -26,7 +26,7 @@
       "description": "At Deva Medical Center, our dental specialists provide comprehensive care, from routine check-ups to advanced cosmetic treatments, ensuring healthy, beautiful smiles for all ages.",
       "image": "/assets/uploads/media-uploader/untitled-design-71753086201.jpg",
       "primaryLabel": "Book Appointment",
-      "primaryUrl": "/contact",
+      "primaryUrl": "/book",
       "secondaryLabel": "Read More",
       "secondaryUrl": "/departments/dentistry"
     },
@@ -36,7 +36,7 @@
       "description": "Deva Medical Center offers a wide range of healthcare services, with dedicated professionals who focus on your overall well-being, providing expert care and treatment every step of the way.",
       "image": "/assets/uploads/media-uploader/101752853255.jpg",
       "primaryLabel": "Book Appointment",
-      "primaryUrl": "/contact",
+      "primaryUrl": "/book",
       "secondaryLabel": "Read More",
       "secondaryUrl": "/departments"
     }
@@ -121,6 +121,6 @@
     "text": "At Deva Medical Center, we provide expert consultations in various specialties, including dentistry, gynecology, general medicine, and more. Our team is ready to offer the care and guidance you need for your health.",
     "image": "/assets/uploads/media-uploader/untitled-design-111753095595.jpg",
     "buttonLabel": "Make an Appointment",
-    "buttonUrl": "/contact"
+    "buttonUrl": "/book"
   }
 }

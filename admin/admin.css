@@ -234,3 +234,35 @@ table.widefat { width: 100%; border-collapse: collapse; background: #fff; border
 .sticky-save { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; margin: 0; }
 @media (max-width: 1100px) { .week { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 782px) { .week { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hours-head { flex-direction: column-reverse; } .hours-head .item-tools { padding-top: 0; align-self: flex-end; } }
+
+/* ---- appointments & WhatsApp ---- */
+.appt-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.appt-stats a { display: flex; flex-direction: column; border: 1px solid var(--border-soft); border-radius: 4px; padding: 10px; text-decoration: none; color: var(--muted); background: #fbfbfc; }
+.appt-stats a strong { font-size: 24px; color: var(--text); line-height: 1.1; }
+.appt-stats a.hot { border-color: #f1b9bb; background: #fcf0f1; }
+.appt-stats a.hot strong { color: var(--danger); }
+.status-reschedule { background: #fcf9e8; color: #6d5000; }
+.wa-tick { color: #8c8f94; font-size: 13px; }
+.wa-tick .wa-read { color: #34b7f1; }
+.wa-tick .wa-failed, .wa-msg .wa-failed { color: var(--danger); }
+.wa-tick .fa-reply { color: #25d366; }
+.wa-mode { margin-left: auto; font-size: 13px; padding: 3px 10px; border-radius: 12px; background: #f0f0f1; color: #50575e; }
+.wa-mode.connected { background: #e7f8ee; color: #136c34; }
+.appt-body { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; }
+.appt-when { font-size: 15px; font-weight: 600; }
+.appt-h { font-size: 14px; margin: 14px 0 8px; }
+.appt-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.move-box { border: 1px solid var(--border-soft); background: #fbfbfc; padding: 10px; margin-top: 10px; border-radius: 4px; }
+.appt-right { background: #efeae2; border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; min-height: 300px; }
+.appt-right .appt-h { margin-top: 0; }
+.wa-thread { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; max-height: 420px; flex: 1; }
+.wa-msg { display: flex; flex-direction: column; max-width: 88%; }
+.wa-msg.out { align-self: flex-end; align-items: flex-end; }
+.wa-msg.in { align-self: flex-start; }
+.wa-bubble { background: #fff; border-radius: 8px; padding: 7px 10px; white-space: pre-wrap; box-shadow: 0 1px 1px rgba(0,0,0,.08); font-size: 13px; }
+.wa-msg.out .wa-bubble { background: #d9fdd3; }
+.wa-msg small { color: #667781; font-size: 11px; margin-top: 2px; }
+.wa-reply { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: end; }
+.wa-reply textarea { min-height: 44px; }
+.wa-reply .help { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 782px) { .appt-body { grid-template-columns: 1fr; } .wa-mode { margin-left: 0; } }
