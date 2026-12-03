@@ -10,7 +10,7 @@
   "whatsappMessage": "Welcome to Deva Medical Center, how can we help you?",
   "email": "info@devamc.com",
   "addressLines": [
-    "6 KG 519 St, off KG 9 Ave",
+    "KG 9 AV 519 Street No 6",
     "Nyarutarama",
     "Kigali, Rwanda"
   ],
@@ -47,7 +47,7 @@
     "bingVerification": ""
   },
   "location": {
-    "streetAddress": "6 KG 519 St, off KG 9 Ave, Nyarutarama",
+    "streetAddress": "KG 9 AV 519 Street No 6, Nyarutarama",
     "locality": "Kigali",
     "directions": "opposite the MTN Centre",
     "latitude": "",
@@ -55,7 +55,7 @@
     "mapUrl": "https://www.google.com/maps/search/?api=1&query=Deva+Medical+Center+Nyarutarama+Kigali",
     "alternateNames": [
       "Deva Medical Centre",
-      "Deva MC"
+      "Deva Clinic"
     ]
   },
   "faq": [],
