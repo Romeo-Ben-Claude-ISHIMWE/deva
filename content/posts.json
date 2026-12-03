@@ -4,6 +4,11 @@
       "id": 3,
       "name": "Healthcare",
       "slug": "healthcare"
+    },
+    {
+      "id": 4,
+      "name": "Dental",
+      "slug": "dental"
     }
   ],
   "posts": [
