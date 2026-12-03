@@ -45,6 +45,15 @@
     "ogImage": "/assets/uploads/media-uploader/logo1753084956.png"
   },
   "analyticsId": "UA-173946136-1",
+  "booking": {
+    "enabled": true,
+    "slotMinutes": 30,
+    "daysAhead": 30,
+    "perSlot": 1,
+    "leadMinutes": 60,
+    "countryCode": "250",
+    "intro": "Choose a doctor, then a day and time that suit you. We will confirm on WhatsApp."
+  },
   "insurances": [],
   "menu": [
     {

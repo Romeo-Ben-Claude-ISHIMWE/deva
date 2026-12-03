@@ -22,6 +22,7 @@
     '.deva-day{border:1px solid #dfe5ec;border-radius:6px;padding:8px 10px;background:#fff;font-size:14px;line-height:1.35}' +
     '.deva-day strong{display:block;color:#065cb6}.deva-day.closed{background:#f6f7f8;color:#8a9099}.deva-day.today{border-color:#2da658;box-shadow:0 0 0 1px #2da658}' +
     '.deva-day small{display:block;margin-top:2px}' +
+    '.deva-wa-ok{display:flex;gap:8px;align-items:center;font-weight:400;cursor:pointer}.deva-wa-ok input{width:18px;height:18px}' +
     '.deva-date-hint{font-size:14px;margin-top:6px}.deva-date-hint.ok{color:#2da658}.deva-date-hint.err{color:#d63638}';
   document.head.appendChild(style);
 
@@ -227,7 +228,7 @@
     event.preventDefault();
     var data = {};
     Array.prototype.forEach.call(form.elements, function (field) {
-      if (field.name) data[field.name] = field.value.trim();
+      if (field.name) data[field.name] = field.type === 'checkbox' ? field.checked : field.value.trim();
     });
     data.page = window.location.pathname;
     if (!data.name || !data.phone) {
