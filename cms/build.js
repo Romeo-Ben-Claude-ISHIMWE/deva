@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const { renderSite } = require('./render');
+const { stamp, ADMIN_ASSETS } = require('./assets');
 
 const root = path.resolve(__dirname, '..');
 const CONTENT_FILES = ['settings', 'home', 'doctors', 'departments', 'posts', 'pages'];
@@ -32,6 +33,9 @@ function main() {
   for (const rel of removed) fs.rmSync(path.join(out, rel), { force: true });
   fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
   fs.writeFileSync(manifestPath, `${JSON.stringify(Object.keys(files).sort(), null, 2)}\n`);
+  // The dashboard page is not generated from content, but its script and style links get version codes too.
+  const adminIndex = path.join(out, 'admin', 'index.html');
+  if (fs.existsSync(adminIndex)) fs.writeFileSync(adminIndex, stamp(fs.readFileSync(adminIndex, 'utf8'), ADMIN_ASSETS));
   console.log(`Wrote ${Object.keys(files).length} files to ${out}${removed.length ? `, removed ${removed.length}` : ''}.`);
 }
 

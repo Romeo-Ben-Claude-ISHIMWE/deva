@@ -266,3 +266,4 @@ table.widefat { width: 100%; border-collapse: collapse; background: #fff; border
 .wa-reply textarea { min-height: 44px; }
 .wa-reply .help { grid-column: 1 / -1; margin: 0; }
 @media (max-width: 782px) { .appt-body { grid-template-columns: 1fr; } .wa-mode { margin-left: 0; } }
+.update-banner { position: fixed; left: 50%; top: 44px; transform: translateX(-50%); z-index: 300; background: #fff; border: 1px solid var(--accent); border-left: 4px solid var(--accent); box-shadow: 0 4px 16px rgba(0,0,0,.2); padding: 10px 14px; display: flex; gap: 10px; align-items: center; border-radius: 4px; max-width: calc(100% - 24px); flex-wrap: wrap; }

@@ -51,6 +51,21 @@
   }
 
   const state = { session: null, cache: {}, dirty: false, editors: [], uploads: new Set() };
+  // The version code this copy of the dashboard was loaded with (from app.js?v=…).
+  const MY_VERSION = ((document.querySelector('script[src*="/admin/app.js"]') || {}).src || '').match(/[?&]v=(\w+)/)?.[1] || '';
+  let lastVersionCheck = Date.now();
+  function versionBanner(serverVersion) {
+    if (!serverVersion || !MY_VERSION || serverVersion === MY_VERSION || document.getElementById('update-banner')) return;
+    document.body.append(h('div', { id: 'update-banner', class: 'update-banner', role: 'status' },
+      icon('fas fa-sync-alt'), ' A new version of the dashboard is available. ',
+      h('button', { type: 'button', class: 'button-primary', onclick: () => { if (!state.dirty || confirm('You have unsaved changes. Reload anyway?')) location.reload(); } }, 'Reload now')));
+  }
+  async function checkVersion(force) {
+    if (!force && Date.now() - lastVersionCheck < 120000) return;
+    lastVersionCheck = Date.now();
+    try { const s = await fetch('/api/admin/session', { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()); versionBanner(s.version); } catch { /* offline: try again later */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
   const can = (p) => Boolean(state.session && state.session.user.permissions.includes(p));
 
   async function load(name, fresh) {
@@ -1142,6 +1157,7 @@
     if (!can(match[2])) { shell('dashboard', h('div', { class: 'notice err' }, h('p', {}, 'Your role does not have access to this page.'))); return; }
     const arg = (pathPart.match(match[0]) || [])[1];
     state.dirty = false;
+    checkVersion();
     try {
       await match[1](arg !== undefined ? decodeURIComponent(arg) : params, params);
       window.scrollTo(0, 0);
@@ -1161,6 +1177,7 @@
       const session = await api('GET', '/api/admin/session');
       if (!session.authenticated) { renderLogin(); return; }
       state.session = session;
+      versionBanner(session.version);
       lastHash = location.hash;
       await route();
     } catch (e) {
