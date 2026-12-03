@@ -1,4 +1,5 @@
 [
+  "404.html",
   "blog-category/3/healthcare/index.html",
   "blog-category/4/dental/index.html",
   "blog-tags/brushing-teeth-kigali/index.html",
@@ -43,6 +44,8 @@
   "hair-transplantation/index.html",
   "image-gallery/index.html",
   "index.html",
+  "llms.txt",
+  "robots.txt",
   "sitemap.xml",
   "video-gallery/index.html"
 ]
