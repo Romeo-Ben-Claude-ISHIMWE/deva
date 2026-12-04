@@ -186,6 +186,21 @@
       "metaDescription": "",
       "published": true,
       "order": 9
+    },
+    {
+      "id": 23,
+      "slug": "dr-richard-ahishakiye-maburo",
+      "name": "Dr RICHARD AHISHAKIYE MABURO",
+      "designation": "Pediatrician Gastroenterologist",
+      "specialtyId": 11,
+      "photo": "",
+      "location": "KG 9 AV 519 Street No 6 Nyarutarama, Kigali - Rwanda",
+      "shortDescription": "",
+      "bio": "",
+      "bookingPhone": "+250 788 333 111",
+      "metaDescription": "",
+      "published": true,
+      "order": 10
     }
   ],
   "schedule": [
@@ -557,7 +572,7 @@
   ],
   "exceptions": [
     {
-      "id": "x_e52ab2c7",
+      "id": "x_2e6378d0",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-01",
       "to": "2026-12-01",
@@ -566,7 +581,7 @@
       "note": ""
     },
     {
-      "id": "x_cb12648a",
+      "id": "x_71657742",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-03",
       "to": "2026-12-03",
@@ -575,7 +590,7 @@
       "note": ""
     },
     {
-      "id": "x_8e422649",
+      "id": "x_1185fd9c",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-08",
       "to": "2026-12-08",
@@ -584,7 +599,7 @@
       "note": ""
     },
     {
-      "id": "x_013956b8",
+      "id": "x_24a2221f",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-10",
       "to": "2026-12-10",
@@ -593,7 +608,7 @@
       "note": ""
     },
     {
-      "id": "x_739789d9",
+      "id": "x_0d850340",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-15",
       "to": "2026-12-15",
@@ -602,7 +617,7 @@
       "note": ""
     },
     {
-      "id": "x_f8e0a1d7",
+      "id": "x_f166f869",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-17",
       "to": "2026-12-17",
@@ -611,7 +626,7 @@
       "note": ""
     },
     {
-      "id": "x_57777c89",
+      "id": "x_6064445d",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-22",
       "to": "2026-12-22",
@@ -620,7 +635,7 @@
       "note": ""
     },
     {
-      "id": "x_7ec677f1",
+      "id": "x_6da49d1f",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-24",
       "to": "2026-12-24",
@@ -629,7 +644,7 @@
       "note": ""
     },
     {
-      "id": "x_aacb91c0",
+      "id": "x_a9e8fd08",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-29",
       "to": "2026-12-29",
@@ -638,7 +653,7 @@
       "note": ""
     },
     {
-      "id": "x_2b402dfc",
+      "id": "x_ac22d5d1",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-31",
       "to": "2026-12-31",
