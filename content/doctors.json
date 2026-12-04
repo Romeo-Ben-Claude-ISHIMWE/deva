@@ -550,5 +550,15 @@
       }
     }
   ],
-  "exceptions": []
+  "exceptions": [
+    {
+      "id": "x_8afd6315",
+      "scheduleId": "s_1d8d2e9e",
+      "from": "2026-12-01",
+      "to": "2026-12-01",
+      "kind": "off",
+      "slots": [],
+      "note": ""
+    }
+  ]
 }
