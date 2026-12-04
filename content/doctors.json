@@ -552,7 +552,7 @@
   ],
   "exceptions": [
     {
-      "id": "x_881c5691",
+      "id": "x_016c0db0",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-01",
       "to": "2026-12-01",
@@ -561,7 +561,7 @@
       "note": ""
     },
     {
-      "id": "x_a107ccf0",
+      "id": "x_7d897105",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-08",
       "to": "2026-12-08",
@@ -570,7 +570,7 @@
       "note": ""
     },
     {
-      "id": "x_b8c37f05",
+      "id": "x_bb8e7c2d",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-15",
       "to": "2026-12-15",
@@ -579,10 +579,19 @@
       "note": ""
     },
     {
-      "id": "x_43e6d275",
+      "id": "x_faee4088",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-22",
       "to": "2026-12-22",
+      "kind": "off",
+      "slots": [],
+      "note": ""
+    },
+    {
+      "id": "x_d25c1491",
+      "scheduleId": "s_1d8d2e9e",
+      "from": "2026-12-29",
+      "to": "2026-12-29",
       "kind": "off",
       "slots": [],
       "note": ""
