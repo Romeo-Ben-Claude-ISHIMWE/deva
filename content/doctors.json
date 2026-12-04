@@ -552,7 +552,7 @@
   ],
   "exceptions": [
     {
-      "id": "x_4e450529",
+      "id": "x_7bb8ae10",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-01",
       "to": "2026-12-01",
@@ -561,10 +561,19 @@
       "note": ""
     },
     {
-      "id": "x_e12d567d",
+      "id": "x_fe61d0cf",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-08",
       "to": "2026-12-08",
+      "kind": "off",
+      "slots": [],
+      "note": ""
+    },
+    {
+      "id": "x_85ab8f8a",
+      "scheduleId": "s_1d8d2e9e",
+      "from": "2026-12-15",
+      "to": "2026-12-15",
       "kind": "off",
       "slots": [],
       "note": ""
