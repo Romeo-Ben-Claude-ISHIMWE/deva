@@ -151,6 +151,21 @@
       "metaDescription": "",
       "published": true,
       "order": 7
+    },
+    {
+      "id": 21,
+      "slug": "dr-brigitte-irankunda",
+      "name": "Dr BRIGITTE IRANKUNDA",
+      "designation": "GYNECOLOGIST OBSTETRICIAN WITH SUBSPECIALITY IN FAMILY PLANNING AND REPRODUCTIVE HEALTH",
+      "specialtyId": 8,
+      "photo": "",
+      "location": "KG 9 AV 519 Street No 6 Nyarutarama, Kigali - Rwanda",
+      "shortDescription": "",
+      "bio": "",
+      "bookingPhone": "+250 788 333 111",
+      "metaDescription": "",
+      "published": true,
+      "order": 8
     }
   ],
   "schedule": [
