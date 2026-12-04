@@ -29,6 +29,11 @@
       "id": 10,
       "name": "Gynecology",
       "slug": "gynecology"
+    },
+    {
+      "id": 11,
+      "name": "PEDIATRICS",
+      "slug": "pediatrics"
     }
   ],
   "doctors": [
@@ -552,7 +557,7 @@
   ],
   "exceptions": [
     {
-      "id": "x_8df731d6",
+      "id": "x_e52ab2c7",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-01",
       "to": "2026-12-01",
@@ -561,7 +566,7 @@
       "note": ""
     },
     {
-      "id": "x_7fe8f6e6",
+      "id": "x_cb12648a",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-03",
       "to": "2026-12-03",
@@ -570,7 +575,7 @@
       "note": ""
     },
     {
-      "id": "x_af80d944",
+      "id": "x_8e422649",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-08",
       "to": "2026-12-08",
@@ -579,7 +584,7 @@
       "note": ""
     },
     {
-      "id": "x_3a4d5dee",
+      "id": "x_013956b8",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-10",
       "to": "2026-12-10",
@@ -588,7 +593,7 @@
       "note": ""
     },
     {
-      "id": "x_be213080",
+      "id": "x_739789d9",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-15",
       "to": "2026-12-15",
@@ -597,7 +602,7 @@
       "note": ""
     },
     {
-      "id": "x_4f1a86d8",
+      "id": "x_f8e0a1d7",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-17",
       "to": "2026-12-17",
@@ -606,7 +611,7 @@
       "note": ""
     },
     {
-      "id": "x_943e88ac",
+      "id": "x_57777c89",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-22",
       "to": "2026-12-22",
@@ -615,7 +620,7 @@
       "note": ""
     },
     {
-      "id": "x_a09dfbaf",
+      "id": "x_7ec677f1",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-24",
       "to": "2026-12-24",
@@ -624,7 +629,7 @@
       "note": ""
     },
     {
-      "id": "x_ecdc1512",
+      "id": "x_aacb91c0",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-29",
       "to": "2026-12-29",
@@ -633,7 +638,7 @@
       "note": ""
     },
     {
-      "id": "x_c31d19a8",
+      "id": "x_2b402dfc",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-31",
       "to": "2026-12-31",
