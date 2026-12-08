@@ -12,6 +12,8 @@ const content = require('./lib/content');
 const schedule = require('./cms/schedule');
 const booking = require('./lib/booking');
 const whatsapp = require('./lib/whatsapp');
+const postiz = require('./lib/postiz');
+const { SITE_URL } = require('./cms/render');
 
 const root = __dirname;
 // Version code of the dashboard script deployed with this server; the dashboard compares it with its own.
@@ -174,6 +176,7 @@ route('GET', '/api/admin/session', { public: true }, async (req, res) => {
     user: user ? { ...auth.publicUser(user), permissions: auth.ROLES[user.role].can } : null,
     storage: { content: contentRepo.kind, data: dataRepo.kind },
     whatsapp: user && whatsapp.isConfigured(waConfig) ? 'connected' : 'manual',
+    googleBusiness: Boolean(user) && postiz.isConfigured(postizConfig),
     version: DASHBOARD_VERSION,
   });
 });
@@ -221,16 +224,71 @@ route('PUT', /^\/api\/content\/(settings|home|doctors|departments|posts|pages)$/
   const data = content.normalize(name, body.data);
   const file = `content/${name}.json`;
   const message = `${String(body.summary || `Update ${name}`).slice(0, 120)}\n\nEdited in the Deva dashboard by ${user.name || user.username} (${user.role}).`;
+  let toGoogle = [];
   const result = await contentRepo.commit(message, async (repo) => {
     const current = await repo.readFile(file);
     const currentVersion = current ? require('./lib/storage').blobSha(current) : null;
     if (body.version && currentVersion && body.version !== currentVersion) {
       throw new HttpError(409, 'Someone else saved this section while you were editing. Reload to see their changes, then make your edit again.');
     }
+    if (name === 'posts') toGoogle = markForGoogle(current ? JSON.parse(current.toString('utf8')) : {}, data);
     return content.buildSave(repo, name, data);
   });
-  json(res, 200, { ok: true, data, version: await contentRepo.version(file), changed: result.changed, commit: result.sha, storage: contentRepo.kind });
+  const google = toGoogle.length ? await sendToGoogle(toGoogle, data, file) : [];
+  json(res, 200, { ok: true, data, version: await contentRepo.version(file), changed: result.changed, commit: result.sha, storage: contentRepo.kind, google });
 });
+
+// --- Google Business Profile (through Postiz) --------------------------------
+const postizConfig = postiz.config();
+
+// Posts that have just been published (new, or switched from draft) and are not yet on Google.
+// Marks them in `data` so they are saved as sent and never posted twice.
+function markForGoogle(previous, data) {
+  if (!postiz.isConfigured(postizConfig)) return [];
+  const before = new Map((previous.posts || []).map((p) => [p.id, p]));
+  const stamp = new Date().toISOString();
+  return data.posts.filter((p) => {
+    const old = before.get(p.id);
+    const justPublished = p.status === 'published' && (!old || old.status === 'draft');
+    const retry = p.status === 'published' && old && old.googleError;
+    if (!(justPublished || retry) || p.postToGoogle === false || (old && old.googlePostedAt)) { if (p.postToGoogle === false) delete p.googleError; return false; }
+    p.googlePostedAt = stamp;
+    delete p.googleError;
+    return true;
+  });
+}
+
+async function sendToGoogle(posts, data, file) {
+  const out = [];
+  const failed = new Map();
+  for (const post of posts) {
+    try {
+      const rel = String(post.image || '').replace(/^\/+/, '');
+      const ext = rel.split('.').pop().toLowerCase();
+      const bytes = rel.startsWith('assets/') && !rel.includes('..') && /^(png|jpe?g)$/.test(ext) ? await contentRepo.readFile(rel) : null;
+      const image = bytes ? { data: bytes, type: MEDIA_TYPES[ext], name: rel.split('/').pop() } : null;
+      const sent = await postiz.sendPost(postizConfig, { post, url: `${SITE_URL}/blog/${post.slug}`, image });
+      out.push({ id: post.id, title: post.title, ok: true, date: sent.date });
+    } catch (err) {
+      console.error('Google Business post failed:', err.message);
+      failed.set(post.id, err.message.slice(0, 300));
+      out.push({ id: post.id, title: post.title, ok: false, error: err.message });
+    }
+  }
+  // Replace the "sent" mark with the error on failures, so the next save of that post tries again.
+  if (failed.size) {
+    const mark = (p) => { if (failed.has(p.id)) { delete p.googlePostedAt; p.googleError = failed.get(p.id); } };
+    data.posts.forEach(mark);
+    try {
+      await contentRepo.commit('Google Business post failed; will retry on next save', async (repo) => {
+        const current = await repo.readJSON(file, {});
+        (current.posts || []).forEach(mark);
+        return content.buildSave(repo, 'posts', content.normalize('posts', current));
+      });
+    } catch (err) { console.error('Could not clear Google mark:', err.message); }
+  }
+  return out;
+}
 
 // --- media -------------------------------------------------------------------
 function sniffType(buffer) {
