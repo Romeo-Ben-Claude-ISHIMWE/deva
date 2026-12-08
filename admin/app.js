@@ -82,10 +82,7 @@
     state.dirty = false;
     if (res.storage === 'github') toast(res.changed ? 'Saved. The website updates in about 2–3 minutes.' : 'Saved — nothing had changed.');
     else toast('Saved locally (development mode).');
-    for (const g of res.google || []) {
-      if (g.ok) toast(`“${g.title}” will appear on your Google Business Profile at ${new Date(g.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`);
-      else toast(`“${g.title}” was saved on the website but could not be sent to Google: ${g.error} It will try again the next time you click Update.`, true);
-    }
+    for (const g of res.google || []) toast(`“${g.title}” will be posted on your Google Business Profile as soon as it is live on the website (usually within 5–10 minutes).`);
     return res.data;
   }
 
@@ -398,10 +395,25 @@
     };
     const statusSel = select(post, 'status', [['published', 'Published'], ['draft', 'Draft']]);
     function googleBox(p) {
-      if (p.googlePostedAt) return h('p', { class: 'help' }, icon('fab fa-google'), ` Sent to Google Business Profile on ${fmtDate(p.googlePostedAt.slice(0, 10))}.`);
-      if (!state.session.googleBusiness) return h('p', { class: 'help' }, icon('fab fa-google'), ' Google Business Profile is not connected yet (see README-GOOGLE-BUSINESS.md).');
-      return h('div', {}, checkbox(p, 'postToGoogle', 'Also post to Google Business Profile'),
-        h('p', { class: 'help' }, p.googleError ? `Last try failed: ${p.googleError} Click Update to try again.` : 'Sent once, when the post is published: photo, title, excerpt and a “Learn more” link.'));
+      const box = h('div', {});
+      if (!state.session.googleBusiness) return box;
+      const draw = (g) => {
+        const id = String(p.id);
+        const sent = g && g.sent[id], queued = g && g.queue.find((q) => q.postId === id), failed = g && g.failed[id];
+        const resend = () => h('button', { type: 'button', class: 'button-link', onclick: (e) => guard(async () => { await api('POST', `/api/google/queue/${id}`); toast('Queued for Google Business Profile.'); draw(await api('GET', '/api/google/status')); }, e.currentTarget) }, sent ? 'Post again' : 'Send now');
+        const line = (text, ...extra) => h('p', { class: 'help' }, icon('fab fa-google'), ` ${text} `, ...extra);
+        box.replaceChildren(
+          g && !g.connected ? line('Google Business Profile is not connected (Settings).') : null,
+          checkbox(p, 'postToGoogle', 'Also post to Google Business Profile'),
+          sent ? line(`Posted to Google on ${fmtDate(sent.at.slice(0, 10))}.`, sent.url ? h('a', { href: sent.url, target: '_blank', rel: 'noopener' }, 'View') : null, ' ', resend())
+            : queued ? line(`Waiting to post to Google${queued.lastError ? `: ${queued.lastError}` : '.'}`)
+            : failed ? line(`Could not post to Google: ${failed.error}`, resend())
+            : !isNew && p.status === 'published' && g && g.connected ? line('Not on Google.', resend())
+            : h('p', { class: 'help' }, 'Posted once, when the post is first published: photo, title, excerpt and a “Learn more” link.'));
+      };
+      draw(null);
+      if (!isNew) api('GET', '/api/google/status').then(draw).catch(() => {});
+      return box;
     }
     return shell('posts', h('div', {}, h('h1', {}, isNew ? 'Add New Post' : 'Edit Post', isNew ? null : h('a', { class: 'button page-title-action', href: '#/posts/new' }, 'Add New Post')),
       h('div', { class: 'editor-layout' },
@@ -898,7 +910,7 @@
   }
 
   // ------------------------------------------------------------------ settings
-  async function viewSettings() {
+  async function viewSettings(params) {
     const { data } = await load('settings', true);
     const s = clone(data);
     s.seo = s.seo || {};
@@ -940,7 +952,43 @@
         field('Default description', textarea(s.seo, 'description', { rows: 2 })), field('Share image', imageField(s.seo, 'ogImage')),
         h('div', { class: 'grid2' }, field('Google Search Console code', input(s.seo, 'googleVerification'), 'From Search Console → Add property → HTML tag: the content="…" value only.'), field('Bing Webmaster code', input(s.seo, 'bingVerification'), 'From Bing Webmaster Tools → HTML meta tag: the content value.')),
         field('Google Analytics ID', input(s, 'analyticsId'), 'e.g. G-XXXXXXX. The current UA- ID is from Universal Analytics, which Google retired in 2024.')),
+      state.session.user.permissions.includes('settings') ? googlePanel(params) : null,
       h('p', {}, h('button', { type: 'button', class: 'button-primary', onclick: (e) => guard(async () => { await save('settings', s, 'Update settings'); route(); }, e.currentTarget) }, 'Save Changes'))));
+  }
+
+  // Connects the clinic's Google Business Profile, so published blog posts appear there too.
+  function googlePanel(params) {
+    const body = h('div', {}, 'Loading…');
+    const messages = { connected: ['Google Business Profile connected.', false], cancelled: ['Connecting to Google was cancelled.', true], expired: ['The Google sign-in took too long. Please try again.', true],
+      denied: ['Only an administrator can connect Google Business Profile.', true], failed: ['Google sign-in failed. Please try again.', true],
+      norefresh: ['Google did not give lasting access. Remove “Deva” from your Google account’s third-party access (myaccount.google.com/permissions) and connect again.', true] };
+    const msg = params && messages[params.get('google')];
+    if (msg) setTimeout(() => toast(...msg), 0);
+    const draw = async (withLocations) => {
+      const g = await api('GET', `/api/google/status${withLocations ? '?locations=1' : ''}`);
+      const connect = h('button', { type: 'button', class: 'button-primary', onclick: (e) => guard(async () => { location.href = (await api('GET', '/api/google/connect')).url; }, e.currentTarget) }, g.connected ? 'Reconnect' : 'Connect Google Business Profile');
+      if (!g.appConfigured) {
+        body.replaceChildren(h('p', {}, 'Not set up yet. Create the Google Cloud credentials and add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in DigitalOcean (see README-GOOGLE-BUSINESS.md).'),
+          h('p', { class: 'help' }, `Authorized redirect URI to enter in Google Cloud: ${g.redirectUri}`));
+        return;
+      }
+      if (!g.connected) { body.replaceChildren(h('p', {}, 'Sign in with the Google account that manages the clinic’s Business Profile.'), connect); return; }
+      const sentList = Object.entries(g.sent).sort((a, b) => b[1].at.localeCompare(a[1].at)).slice(0, 5);
+      body.replaceChildren(
+        h('p', {}, icon('fab fa-google'), ` Connected by ${g.connectedBy} on ${fmtDate(g.connectedAt.slice(0, 10))}.`),
+        g.target ? h('p', {}, h('strong', {}, 'Posting to: '), g.target.title, g.target.address ? ` — ${g.target.address}` : '')
+          : h('div', { class: 'notice warn' }, h('p', {}, 'Choose which Business Profile location to post to.')),
+        g.locations ? field('Location', h('select', { onchange: (e) => guard(async () => { if (!e.target.value) return; await api('PUT', '/api/google/target', { location: e.target.value }); toast('Location saved.'); draw(false); }) },
+          h('option', { value: '' }, '— choose —'), g.locations.map((l) => h('option', { value: l.location, selected: g.target && g.target.location === l.location }, `${l.title}${l.address ? ` — ${l.address}` : ''}`))))
+          : g.locationsError ? h('div', { class: 'notice warn' }, h('p', {}, g.locationsError))
+          : h('button', { type: 'button', class: 'button', onclick: (e) => guard(() => draw(true), e.currentTarget) }, g.target ? 'Change location' : 'Choose location'),
+        g.queue.length ? h('p', {}, h('strong', {}, `Waiting to post (${g.queue.length}): `), g.queue.map((q) => q.lastError ? `post ${q.postId} — ${q.lastError}` : `post ${q.postId}`).join('; ')) : null,
+        Object.keys(g.failed).length ? h('p', {}, h('strong', {}, 'Could not post: '), Object.entries(g.failed).map(([id, f]) => `post ${id} — ${f.error}`).join('; ')) : null,
+        sentList.length ? h('div', {}, h('strong', {}, 'Recently posted:'), h('ul', { style: 'margin:4px 0 8px;padding-left:18px' }, sentList.map(([, x]) => h('li', {}, x.title || 'Post', ` — ${fmtDate(x.at.slice(0, 10))} `, x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener' }, 'View') : null)))) : null,
+        h('p', {}, connect, ' ', h('button', { type: 'button', class: 'button', onclick: (e) => guard(async () => { if (!confirm('Disconnect Google Business Profile? New posts will no longer be posted there.')) return; await api('POST', '/api/google/disconnect'); draw(false); }, e.currentTarget) }, 'Disconnect')));
+    };
+    draw(false).catch((e) => body.replaceChildren(h('p', {}, e.message)));
+    return postbox('Google Business Profile', h('p', { class: 'help' }, 'New blog posts are also posted on the clinic’s Google Business Profile, with the photo, title, excerpt and a “Learn more” link.'), body);
   }
 
   // ------------------------------------------------------------------ media
