@@ -89,7 +89,8 @@
     var live = box.querySelector('.deva-schedule-live');
     var usual = box.querySelector('.deva-schedule-usual');
 
-    var soon = (data.exceptions || []).filter(function (e) { return e.to >= today && e.from <= addDays(today, 13); });
+    // Only special hours are listed above the table; days off just show as unavailable in it.
+    var soon = (data.exceptions || []).filter(function (e) { return e.kind !== 'off' && e.to >= today && e.from <= addDays(today, 13); });
     if (soon.length) {
       var list = el('ul', 'deva-notices');
       soon.forEach(function (e) {
