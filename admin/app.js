@@ -1135,17 +1135,10 @@
 
   async function viewProfile() {
     const u = state.session.user;
-    const form = { current: '', password: '', confirm: '' };
     return shell('profile', h('div', {}, h('h1', {}, 'Profile'),
       postbox('About you', h('dl', { class: 'detail-list' }, h('dt', {}, 'Username'), h('dd', {}, u.username), h('dt', {}, 'Name'), h('dd', {}, u.name), h('dt', {}, 'Role'), h('dd', {}, u.role))),
       u.builtIn ? h('div', { class: 'notice' }, h('p', {}, 'This is the owner account. Its password is the ADMIN_PASSWORD_HASH setting in DigitalOcean (see README-ADMIN.md). Create named accounts for staff under Users.'))
-        : postbox('Change password', field('Current password', input(form, 'current', { type: 'password', autocomplete: 'current-password' })),
-          field('New password', input(form, 'password', { type: 'password', autocomplete: 'new-password' }), 'At least 10 characters.'),
-          field('Repeat new password', input(form, 'confirm', { type: 'password', autocomplete: 'new-password' })),
-          h('button', { type: 'button', class: 'button-primary', onclick: (e) => guard(async () => {
-            if (form.password !== form.confirm) return toast('The new passwords do not match.', true);
-            await api('PUT', '/api/me/password', { current: form.current, password: form.password }); toast('Password changed.'); route();
-          }, e.currentTarget) }, 'Update password'))));
+        : h('div', { class: 'notice' }, h('p', {}, 'Passwords are managed by an administrator. If you need a new password, ask an administrator to set one for you under Users.'))));
   }
 
   // ------------------------------------------------------------------ router
