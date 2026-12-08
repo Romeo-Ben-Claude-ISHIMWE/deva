@@ -134,6 +134,14 @@ test('roles: receptionist sees appointments but cannot edit content or users', a
   assert.equal((await desk('GET', '/api/users')).status, 403);
   assert.equal((await desk('PATCH', `/api/appointments/${appt.id}`, { file: appt.file, status: 'done' }, { 'X-Requested-With': '' })).status, 403);
 
+  // Staff cannot change their own password; only an administrator can.
+  const selfChange = await desk('PUT', '/api/me/password', { current: 'reception-pass-1', password: 'my-own-pass-99' });
+  assert.equal(selfChange.status, 403);
+  assert.equal((await client()('POST', '/api/admin/login', { username: 'reception', password: 'my-own-pass-99' })).status, 401);
+  assert.equal((await admin('PUT', `/api/users/${created.data.user.id}`, { username: 'reception', name: 'Front Desk', role: 'receptionist', password: 'admin-set-pass-1' })).status, 200);
+  assert.equal((await desk('GET', '/api/appointments')).status, 401); // old session ends after a reset
+  assert.equal((await desk('POST', '/api/admin/login', { username: 'reception', password: 'admin-set-pass-1' })).status, 200);
+
   // Deactivating the user ends their session immediately.
   const uid = created.data.user.id;
   assert.equal((await admin('PUT', `/api/users/${uid}`, { username: 'reception', name: 'Front Desk', role: 'receptionist', active: false })).status, 200);

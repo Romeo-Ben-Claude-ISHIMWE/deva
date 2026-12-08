@@ -669,17 +669,11 @@ route('DELETE', /^\/api\/users\/(u_[a-f0-9]+)$/, { permission: 'users' }, async 
   json(res, 200, { ok: true });
 });
 
-route('PUT', '/api/me/password', { permission: 'dashboard' }, async (req, res, { user, body }) => {
-  if (user.builtIn) throw new HttpError(400, 'The site owner password is set in the DigitalOcean environment settings (ADMIN_PASSWORD_HASH).');
-  if (!auth.verifyPassword(String(body.current || ''), user.passwordHash)) throw new HttpError(400, 'Your current password is wrong.');
-  const problem = auth.passwordProblem(body.password);
-  if (problem) throw new HttpError(400, problem);
-  const saved = await saveUsers('Change password', (users) => {
-    const target = users.find((u) => u.id === user.id);
-    target.passwordHash = auth.hashPassword(body.password);
-    return target;
-  });
-  json(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(auth.createSession(config.sessionSecret, saved), auth.SESSION_HOURS * 3600) });
+// Staff cannot change their own password. An administrator sets it under
+// Users → Edit, which also signs the person out of any open sessions.
+route('PUT', '/api/me/password', { permission: 'dashboard' }, async (req, res, { user }) => {
+  if (user.builtIn) throw new HttpError(403, 'The site owner password is set in the DigitalOcean environment settings (ADMIN_PASSWORD_HASH).');
+  throw new HttpError(403, 'Only an administrator can change passwords. Ask an administrator to set a new one for you.');
 });
 
 // ------------------------------------------------------------------ dispatch
