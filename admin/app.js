@@ -82,6 +82,10 @@
     state.dirty = false;
     if (res.storage === 'github') toast(res.changed ? 'Saved. The website updates in about 2–3 minutes.' : 'Saved — nothing had changed.');
     else toast('Saved locally (development mode).');
+    for (const g of res.google || []) {
+      if (g.ok) toast(`“${g.title}” will appear on your Google Business Profile at ${new Date(g.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`);
+      else toast(`“${g.title}” was saved on the website but could not be sent to Google: ${g.error} It will try again the next time you click Update.`, true);
+    }
     return res.data;
   }
 
@@ -393,6 +397,12 @@
       if (isNew && match) location.hash = `#/posts/${match.id}`; else route();
     };
     const statusSel = select(post, 'status', [['published', 'Published'], ['draft', 'Draft']]);
+    function googleBox(p) {
+      if (p.googlePostedAt) return h('p', { class: 'help' }, icon('fab fa-google'), ` Sent to Google Business Profile on ${fmtDate(p.googlePostedAt.slice(0, 10))}.`);
+      if (!state.session.googleBusiness) return h('p', { class: 'help' }, icon('fab fa-google'), ' Google Business Profile is not connected yet (see README-GOOGLE-BUSINESS.md).');
+      return h('div', {}, checkbox(p, 'postToGoogle', 'Also post to Google Business Profile'),
+        h('p', { class: 'help' }, p.googleError ? `Last try failed: ${p.googleError} Click Update to try again.` : 'Sent once, when the post is published: photo, title, excerpt and a “Learn more” link.'));
+    }
     return shell('posts', h('div', {}, h('h1', {}, isNew ? 'Add New Post' : 'Edit Post', isNew ? null : h('a', { class: 'button page-title-action', href: '#/posts/new' }, 'Add New Post')),
       h('div', { class: 'editor-layout' },
         h('div', {}, title, h('div', { class: 'permalink' }, 'Permalink: ', h('span', {}, 'devamc.com/blog/'), slugInput,
@@ -403,6 +413,7 @@
         h('div', {},
           publishBox({ label: isNew ? 'Publish' : 'Update', onSave: () => doSave(isNew ? 'published' : null),
             content: [field('Status', statusSel), field('Publish date', input(post, 'date', { type: 'date' }), 'Posts dated in the future appear on that day after the next save.'), field('Author', input(post, 'author')),
+              googleBox(post),
               isNew ? h('button', { type: 'button', class: 'button', onclick: (e) => guard(() => doSave('draft'), e.currentTarget) }, 'Save Draft') : null],
             onDelete: isNew ? null : async () => { if (!confirm('Delete this post?')) return; all.posts = all.posts.filter((p) => p !== post); await save('posts', all, `Delete post: ${post.title}`); location.hash = '#/posts'; } }),
           postbox('Categories', catBox),
