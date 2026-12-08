@@ -1,157 +1,169 @@
 'use strict';
-// Publishing a blog post sends it to Google Business Profile through Postiz (a fake Postiz here).
+// Google Business Profile: connect from Settings, then newly published posts are posted once
+// they are live on the website. Google and the live website are faked by patching fetch.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const http = require('http');
 const { execFileSync } = require('child_process');
-const postiz = require('../lib/postiz');
+const google = require('../lib/google-business');
 
 test('postText uses title + excerpt and respects the Google limit', () => {
-  assert.equal(postiz.postText({ title: 'Hepatitis C', excerpt: 'Know the symptoms.' }), 'Hepatitis C\n\nKnow the symptoms.');
-  assert.equal(postiz.postText({ title: 'T', excerpt: '', body: '<p>Hello <b>there</b> &amp; welcome</p>' }), 'T\n\nHello there & welcome');
-  assert.ok(postiz.postText({ title: 'T', excerpt: 'word '.repeat(600) }).length <= postiz.MAX_LENGTH);
+  assert.equal(google.postText({ title: 'Hepatitis C', excerpt: 'Know the symptoms.' }), 'Hepatitis C\n\nKnow the symptoms.');
+  assert.equal(google.postText({ title: 'T', excerpt: '', body: '<p>Hello <b>there</b> &amp; welcome</p>' }), 'T\n\nHello there & welcome');
+  assert.ok(google.postText({ title: 'T', excerpt: 'word '.repeat(600) }).length <= google.MAX_LENGTH);
 });
 
-test('publishTime waits 15 minutes, or until 08:00 Kigali on a future date', () => {
-  const now = new Date('2026-12-08T10:00:00Z');
-  assert.equal(postiz.publishTime({ date: '2026-12-08' }, now), '2026-12-08T10:15:00.000Z');
-  assert.equal(postiz.publishTime({ date: '2026-12-20' }, now), '2026-12-20T06:00:00.000Z');
+test('refresh tokens are encrypted and only readable with the secret', () => {
+  const box = google.encrypt('secret-1', 'refresh-xyz');
+  assert.ok(!box.includes('refresh-xyz'));
+  assert.equal(google.decrypt('secret-1', box), 'refresh-xyz');
+  assert.throws(() => google.decrypt('secret-2', box));
 });
 
 // ---------------------------------------------------------------- end to end
 const repoRoot = path.resolve(__dirname, '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'deva-gbp-'));
 const contentDir = path.join(tmp, 'site');
+const dataDir = path.join(tmp, 'data');
 fs.mkdirSync(path.join(contentDir, 'content'), { recursive: true });
 for (const f of fs.readdirSync(path.join(repoRoot, 'content'))) fs.copyFileSync(path.join(repoRoot, 'content', f), path.join(contentDir, 'content', f));
-const imgRel = 'assets/uploads/media-uploader/test-photo-1765000000.jpg';
-fs.mkdirSync(path.dirname(path.join(contentDir, imgRel)), { recursive: true });
-fs.writeFileSync(path.join(contentDir, imgRel), Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]));
 
-// Fake Postiz API: records what it receives; can be told to fail.
-const received = [];
-let failNext = false;
-const fake = http.createServer((req, res) => {
-  const chunks = [];
-  req.on('data', (c) => chunks.push(c));
-  req.on('end', () => {
-    const body = Buffer.concat(chunks);
-    received.push({ method: req.method, url: req.url, auth: req.headers.authorization, type: req.headers['content-type'] || '', body });
-    res.setHeader('Content-Type', 'application/json');
-    if (req.url === '/public/v1/integrations') return res.end(JSON.stringify([{ id: 'x1', identifier: 'x', disabled: false }, { id: 'gmb-1', identifier: 'gmb', disabled: false }]));
-    if (req.url === '/public/v1/upload') return res.end(JSON.stringify({ path: 'https://uploads.postiz.test/photo.jpg' }));
-    if (req.url === '/public/v1/posts') {
-      if (failNext) { failNext = false; res.statusCode = 500; return res.end('{"msg":"boom"}'); }
-      return res.end(JSON.stringify([{ postId: 'pz-1', integration: 'gmb-1' }]));
-    }
-    res.statusCode = 404; res.end('{}');
-  });
-});
+// Fake Google + live website.
+const calls = [];
+const fake = { siteLive: false, postStatus: 200 };
+const realFetch = global.fetch;
+const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+global.fetch = async (input, init = {}) => {
+  const url = String(input);
+  if (url.startsWith('http://127.0.0.1')) return realFetch(input, init);
+  calls.push({ url, method: init.method || 'GET', headers: init.headers || {}, body: init.body });
+  if (url === google.URLS.token) {
+    const p = new URLSearchParams(init.body);
+    if (p.get('grant_type') === 'authorization_code') return reply(200, { access_token: 'at-1', refresh_token: 'rt-secret' });
+    return p.get('refresh_token') === 'rt-secret' ? reply(200, { access_token: 'at-2' }) : reply(400, { error: 'invalid_grant' });
+  }
+  if (url === google.URLS.accounts) return reply(200, { accounts: [{ name: 'accounts/111' }] });
+  if (url.startsWith(`${google.URLS.info}/accounts/111/locations`)) return reply(200, { locations: [{ name: 'locations/222', title: 'Deva Medical Center', storefrontAddress: { addressLines: ['KG 9 Ave 519'], locality: 'Kigali' } }] });
+  if (url === `${google.URLS.posts}/accounts/111/locations/222/localPosts`) {
+    if (fake.postStatus !== 200) return reply(fake.postStatus, { error: { message: 'Quota exceeded for quota metric Requests' } });
+    return reply(200, { name: 'accounts/111/locations/222/localPosts/999', searchUrl: 'https://local.google.com/place?post=999' });
+  }
+  if (url.startsWith('https://devamc.com/')) return new Response('', { status: fake.siteLive ? 200 : 404 });
+  return reply(404, {});
+};
 
 const ownerPassword = 'owner-password-123';
 const hash = execFileSync(process.execPath, ['-e', `process.stdout.write(require(${JSON.stringify(path.join(repoRoot, 'lib/auth.js'))}).hashPassword('${ownerPassword}'))`]).toString();
+Object.assign(process.env, {
+  NODE_ENV: 'test', PORT: '0', SESSION_SECRET: 'gbp-secret-'.repeat(4), ADMIN_USERNAME: 'devamc', ADMIN_PASSWORD_HASH: hash,
+  LOCAL_CONTENT_DIR: contentDir, LOCAL_DATA_DIR: dataDir, GITHUB_TOKEN: '',
+  GOOGLE_CLIENT_ID: 'cid.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'csecret',
+});
+const { server, processGoogleQueue } = require('../server');
 
 let base;
-let server;
-test.before(async () => {
-  await new Promise((r) => fake.listen(0, '127.0.0.1', r));
-  Object.assign(process.env, {
-    NODE_ENV: 'test', PORT: '0', SESSION_SECRET: 'gbp-secret-'.repeat(4), ADMIN_USERNAME: 'devamc', ADMIN_PASSWORD_HASH: hash,
-    LOCAL_CONTENT_DIR: contentDir, LOCAL_DATA_DIR: path.join(tmp, 'data'), GITHUB_TOKEN: '',
-    POSTIZ_API_KEY: 'test-key', POSTIZ_API_URL: `http://127.0.0.1:${fake.address().port}`,
-  });
-  ({ server } = require('../server'));
-  await new Promise((r) => server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); }));
-});
-test.after(() => { server.close(); fake.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+test.before(() => new Promise((r) => server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
+test.after(() => { server.close(); global.fetch = realFetch; fs.rmSync(tmp, { recursive: true, force: true }); });
 
 function client() {
   let cookie = '';
   return async (method, url, body) => {
-    const res = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'deva-admin', ...(cookie ? { Cookie: cookie } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const res = await realFetch(base + url, { method, redirect: 'manual', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'deva-admin', ...(cookie ? { Cookie: cookie } : {}) }, body: body ? JSON.stringify(body) : undefined });
     const set = res.headers.get('set-cookie');
     if (set) cookie = set.split(';')[0];
-    return { status: res.status, data: await res.json().catch(() => null) };
+    return { status: res.status, location: res.headers.get('location'), data: await res.json().catch(() => null) };
   };
 }
 
-test('publishing a post sends it to Google once; drafts and edits do not', async () => {
+test('connect, publish, wait for the site, post once; quota errors retry', async () => {
   const api = client();
   assert.equal((await api('POST', '/api/admin/login', { username: 'devamc', password: ownerPassword })).status, 200);
-  assert.equal((await api('GET', '/api/admin/session')).data.googleBusiness, true);
-  const load = async () => (await api('GET', '/api/content/posts')).data;
-  const save = async (data, version) => api('PUT', '/api/content/posts', { data, version });
 
-  // Existing published posts are not re-sent by an ordinary save.
-  let { data, version } = await load();
-  let r = await save(data, version);
-  assert.equal(r.status, 200);
-  assert.deepEqual(r.data.google, []);
+  // Not connected yet: publishing does not queue anything.
+  let st = (await api('GET', '/api/google/status')).data;
+  assert.equal(st.appConfigured, true);
+  assert.equal(st.connected, false);
 
-  // A new draft is not sent.
-  data = r.data.data;
-  data.posts.unshift({ id: 0, title: 'Hepatitis C symptoms', slug: '', excerpt: 'Fatigue, jaundice and more.', image: `/${imgRel}`, date: '2026-12-08', body: '<p>x</p>', status: 'draft', categoryIds: [], tags: [] });
-  r = await save(data, r.data.version);
-  assert.deepEqual(r.data.google, []);
-  assert.equal(received.length, 0);
+  // Connect: the dashboard gets Google's sign-in address; Google calls back with a code.
+  const { url } = (await api('GET', '/api/google/connect')).data;
+  const auth = new URL(url);
+  assert.equal(auth.searchParams.get('scope'), 'https://www.googleapis.com/auth/business.manage');
+  assert.equal(auth.searchParams.get('access_type'), 'offline');
+  assert.equal((await api('GET', '/api/google/callback?code=c1&state=forged.sig')).location, '/admin/#/settings?google=expired');
+  const cb = await api('GET', `/api/google/callback?code=c1&state=${encodeURIComponent(auth.searchParams.get('state'))}`);
+  assert.equal(cb.status, 302);
+  assert.equal(cb.location, '/admin/#/settings?google=connected');
+  st = (await api('GET', '/api/google/status')).data;
+  assert.equal(st.connected, true);
+  assert.equal(st.target.title, 'Deva Medical Center'); // only one location: chosen automatically
+  assert.ok(!fs.readFileSync(path.join(dataDir, 'google-business.json'), 'utf8').includes('rt-secret'));
 
-  // Publishing it sends it, with the photo, the excerpt and a Learn more link.
-  data = r.data.data;
-  const post = data.posts.find((p) => p.title === 'Hepatitis C symptoms');
-  post.status = 'published';
-  r = await save(data, r.data.version);
-  assert.equal(r.data.google.length, 1);
-  assert.equal(r.data.google[0].ok, true);
-  const create = received.find((x) => x.url === '/public/v1/posts');
-  assert.equal(create.auth, 'test-key');
-  const body = JSON.parse(create.body.toString());
-  assert.equal(body.type, 'schedule');
-  assert.equal(body.posts[0].integration.id, 'gmb-1');
-  assert.equal(body.posts[0].value[0].content, 'Hepatitis C symptoms\n\nFatigue, jaundice and more.');
-  assert.equal(body.posts[0].value[0].image[0].path, 'https://uploads.postiz.test/photo.jpg');
-  assert.deepEqual(body.posts[0].settings, { __type: 'gmb', topicType: 'STANDARD', callToActionType: 'LEARN_MORE', callToActionUrl: `https://devamc.com/blog/${post.slug}` });
-  assert.ok(received.find((x) => x.url === '/public/v1/upload').type.startsWith('multipart/form-data'));
-  const saved = r.data.data.posts.find((p) => p.title === 'Hepatitis C symptoms');
-  assert.ok(saved.googlePostedAt);
-
-  // Editing it again, or unpublishing and republishing, does not post it twice.
-  const before = received.length;
-  saved.excerpt = 'Updated.';
-  r = await save(r.data.data, r.data.version);
-  r.data.data.posts.find((p) => p.id === saved.id).status = 'draft';
-  r = await save(r.data.data, r.data.version);
-  r.data.data.posts.find((p) => p.id === saved.id).status = 'published';
-  r = await save(r.data.data, r.data.version);
-  assert.deepEqual(r.data.google, []);
-  assert.equal(received.length, before);
-});
-
-test('a post can skip Google, and a failed send is retried on the next save', async () => {
-  const api = client();
-  await api('POST', '/api/admin/login', { username: 'devamc', password: ownerPassword });
+  // Existing posts are not sent by an ordinary save; a draft is not sent.
   let { data, version } = (await api('GET', '/api/content/posts')).data;
-  data.posts.unshift({ id: 0, title: 'Not for Google', excerpt: 'x', status: 'published', postToGoogle: false, date: '2026-12-08', body: '', categoryIds: [], tags: [] });
   let r = await api('PUT', '/api/content/posts', { data, version });
+  assert.equal(r.status, 200, JSON.stringify(r.data).slice(0, 300));
+  assert.deepEqual(r.data.google, []);
+  data = r.data.data;
+  data.posts.unshift({ id: 0, title: 'Test post: liver health', excerpt: 'Fatigue, jaundice and more.', image: '/assets/uploads/media-uploader/hep-c-1765000000.jpg', date: '2026-01-01', body: '<p>x</p>', status: 'draft', categoryIds: [], tags: [] });
+  r = await api('PUT', '/api/content/posts', { data, version: r.data.version });
+  assert.equal(r.status, 200, JSON.stringify(r.data).slice(0, 300));
   assert.deepEqual(r.data.google, []);
 
-  failNext = true;
+  // Publishing queues it.
   data = r.data.data;
-  data.posts.unshift({ id: 0, title: 'Flaky one', excerpt: 'y', status: 'published', date: '2026-12-08', body: '', categoryIds: [], tags: [] });
+  const post = data.posts.find((p) => p.title === 'Test post: liver health');
+  post.status = 'published';
   r = await api('PUT', '/api/content/posts', { data, version: r.data.version });
-  assert.equal(r.data.google[0].ok, false);
-  let fresh = (await api('GET', '/api/content/posts')).data;
-  const flaky = fresh.data.posts.find((p) => p.title === 'Flaky one');
-  assert.equal(flaky.googlePostedAt, undefined);
-  assert.match(flaky.googleError, /500/);
-
-  r = await api('PUT', '/api/content/posts', { data: fresh.data, version: fresh.version });
   assert.equal(r.data.google.length, 1);
-  assert.equal(r.data.google[0].ok, true);
-  fresh = (await api('GET', '/api/content/posts')).data;
-  const done = fresh.data.posts.find((p) => p.title === 'Flaky one');
-  assert.ok(done.googlePostedAt);
-  assert.equal(done.googleError, undefined);
+  assert.equal((await api('GET', '/api/google/status')).data.queue.length, 1);
+
+  // The website has not rebuilt yet: nothing is posted, it waits.
+  assert.equal((await processGoogleQueue()).sent, 0);
+  assert.equal(calls.filter((c) => c.url.endsWith('/localPosts')).length, 0);
+  st = (await api('GET', '/api/google/status')).data;
+  assert.match(st.queue[0].lastError, /Waiting for the website/);
+
+  // Google has not approved API access yet (429): stays queued and retries later.
+  fake.siteLive = true;
+  fake.postStatus = 429;
+  const later = new Date(Date.now() + 5 * 60000);
+  assert.equal((await processGoogleQueue({ now: later })).sent, 0);
+  st = (await api('GET', '/api/google/status')).data;
+  assert.equal(st.queue[0].attempts, 1);
+  assert.match(st.queue[0].lastError, /not approved/);
+
+  // Approved: the next run posts it, with the photo, text and Learn more link.
+  fake.postStatus = 200;
+  assert.equal((await processGoogleQueue({ now: new Date(later.getTime() + 60 * 60000) })).sent, 1);
+  const create = calls.filter((c) => c.url.endsWith('/localPosts')).pop();
+  assert.equal(create.headers.Authorization, 'Bearer at-2');
+  assert.deepEqual(JSON.parse(create.body), {
+    languageCode: 'en',
+    summary: 'Test post: liver health\n\nFatigue, jaundice and more.',
+    topicType: 'STANDARD',
+    callToAction: { actionType: 'LEARN_MORE', url: `https://devamc.com/blog/${post.slug}` },
+    media: [{ mediaFormat: 'PHOTO', sourceUrl: 'https://devamc.com/assets/uploads/media-uploader/hep-c-1765000000.jpg' }],
+  });
+  st = (await api('GET', '/api/google/status')).data;
+  assert.equal(st.queue.length, 0);
+  assert.equal(st.sent[String(r.data.data.posts.find((p) => p.title === post.title).id)].url, 'https://local.google.com/place?post=999');
+
+  // Editing, or unpublishing and republishing, never posts it twice.
+  const before = calls.length;
+  r = await api('PUT', '/api/content/posts', { data: r.data.data, version: r.data.version });
+  const saved = r.data.data.posts.find((p) => p.title === post.title);
+  saved.status = 'draft';
+  r = await api('PUT', '/api/content/posts', { data: r.data.data, version: r.data.version });
+  r.data.data.posts.find((p) => p.id === saved.id).status = 'published';
+  r = await api('PUT', '/api/content/posts', { data: r.data.data, version: r.data.version });
+  assert.deepEqual(r.data.google, []);
+  await processGoogleQueue({ now: new Date(Date.now() + 2 * 3600000) });
+  assert.equal(calls.filter((c, i) => i >= before && c.url.endsWith('/localPosts')).length, 0);
+
+  // A post can opt out.
+  r.data.data.posts.unshift({ id: 0, title: 'Internal note', excerpt: 'x', status: 'published', postToGoogle: false, date: '2026-01-01', body: '', categoryIds: [], tags: [] });
+  r = await api('PUT', '/api/content/posts', { data: r.data.data, version: r.data.version });
+  assert.deepEqual(r.data.google, []);
 });

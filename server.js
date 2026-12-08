@@ -12,7 +12,7 @@ const content = require('./lib/content');
 const schedule = require('./cms/schedule');
 const booking = require('./lib/booking');
 const whatsapp = require('./lib/whatsapp');
-const postiz = require('./lib/postiz');
+const google = require('./lib/google-business');
 const { SITE_URL } = require('./cms/render');
 
 const root = __dirname;
@@ -176,7 +176,7 @@ route('GET', '/api/admin/session', { public: true }, async (req, res) => {
     user: user ? { ...auth.publicUser(user), permissions: auth.ROLES[user.role].can } : null,
     storage: { content: contentRepo.kind, data: dataRepo.kind },
     whatsapp: user && whatsapp.isConfigured(waConfig) ? 'connected' : 'manual',
-    googleBusiness: Boolean(user) && postiz.isConfigured(postizConfig),
+    googleBusiness: Boolean(user) && google.isAppConfigured(googleConfig),
     version: DASHBOARD_VERSION,
   });
 });
@@ -224,71 +224,221 @@ route('PUT', /^\/api\/content\/(settings|home|doctors|departments|posts|pages)$/
   const data = content.normalize(name, body.data);
   const file = `content/${name}.json`;
   const message = `${String(body.summary || `Update ${name}`).slice(0, 120)}\n\nEdited in the Deva dashboard by ${user.name || user.username} (${user.role}).`;
-  let toGoogle = [];
+  let previous = null;
   const result = await contentRepo.commit(message, async (repo) => {
     const current = await repo.readFile(file);
     const currentVersion = current ? require('./lib/storage').blobSha(current) : null;
     if (body.version && currentVersion && body.version !== currentVersion) {
       throw new HttpError(409, 'Someone else saved this section while you were editing. Reload to see their changes, then make your edit again.');
     }
-    if (name === 'posts') toGoogle = markForGoogle(current ? JSON.parse(current.toString('utf8')) : {}, data);
+    if (name === 'posts') previous = current ? JSON.parse(current.toString('utf8')) : {};
     return content.buildSave(repo, name, data);
   });
-  const google = toGoogle.length ? await sendToGoogle(toGoogle, data, file) : [];
-  json(res, 200, { ok: true, data, version: await contentRepo.version(file), changed: result.changed, commit: result.sha, storage: contentRepo.kind, google });
+  let queued = [];
+  if (previous) {
+    try { queued = await queueForGoogle(previous, data); } catch (err) { console.error('Queueing for Google failed:', err.message); }
+  }
+  json(res, 200, { ok: true, data, version: await contentRepo.version(file), changed: result.changed, commit: result.sha, storage: contentRepo.kind, google: queued });
 });
 
-// --- Google Business Profile (through Postiz) --------------------------------
-const postizConfig = postiz.config();
+// --- Google Business Profile -------------------------------------------------
+// Newly published posts go into a queue in the private data repo (google-business.json).
+// A background job sends each one once the article is live on the website, because
+// Google fetches the photo from the site and the "Learn more" button links to it.
+const googleConfig = google.config();
+const GOOGLE_FILE = 'google-business.json';
+const GOOGLE_GIVE_UP_DAYS = 14;
+const googleState = () => dataRepo.readJSON(GOOGLE_FILE, {});
+const googleConnected = (s) => Boolean(google.isAppConfigured(googleConfig) && config.sessionSecret && s.connection && s.connection.refreshToken);
 
-// Posts that have just been published (new, or switched from draft) and are not yet on Google.
-// Marks them in `data` so they are saved as sent and never posted twice.
-function markForGoogle(previous, data) {
-  if (!postiz.isConfigured(postizConfig)) return [];
+async function saveGoogle(message, mutate) {
+  let out;
+  await dataRepo.commit(message, async (repo) => {
+    const s = await repo.readJSON(GOOGLE_FILE, {});
+    s.queue = s.queue || []; s.sent = s.sent || {}; s.failed = s.failed || {};
+    out = await mutate(s);
+    return [{ path: GOOGLE_FILE, content: `${JSON.stringify(s, null, 2)}\n` }];
+  });
+  return out;
+}
+
+// Adds posts that have just been published (new, or switched from draft) to the queue.
+async function queueForGoogle(previous, data) {
   const before = new Map((previous.posts || []).map((p) => [p.id, p]));
-  const stamp = new Date().toISOString();
-  return data.posts.filter((p) => {
+  const fresh = data.posts.filter((p) => {
     const old = before.get(p.id);
-    const justPublished = p.status === 'published' && (!old || old.status === 'draft');
-    const retry = p.status === 'published' && old && old.googleError;
-    if (!(justPublished || retry) || p.postToGoogle === false || (old && old.googlePostedAt)) { if (p.postToGoogle === false) delete p.googleError; return false; }
-    p.googlePostedAt = stamp;
-    delete p.googleError;
-    return true;
+    return p.status === 'published' && p.postToGoogle !== false && (!old || old.status === 'draft');
+  });
+  if (!fresh.length) return [];
+  if (!googleConnected(await googleState())) return [];
+  return saveGoogle(`Queue ${fresh.length} post(s) for Google Business Profile`, (s) => {
+    const now = new Date();
+    const added = [];
+    for (const p of fresh) {
+      const id = String(p.id);
+      if (s.sent[id] || s.queue.some((q) => q.postId === id)) continue;
+      delete s.failed[id];
+      // Future-dated posts wait until 08:00 Kigali time on their day.
+      const onDate = new Date(`${p.date}T06:00:00Z`);
+      s.queue.push({ postId: id, queuedAt: now.toISOString(), notBefore: (onDate > now ? onDate : now).toISOString(), attempts: 0 });
+      added.push({ id: p.id, title: p.title });
+    }
+    return added;
   });
 }
 
-async function sendToGoogle(posts, data, file) {
-  const out = [];
-  const failed = new Map();
-  for (const post of posts) {
-    try {
-      const rel = String(post.image || '').replace(/^\/+/, '');
-      const ext = rel.split('.').pop().toLowerCase();
-      const bytes = rel.startsWith('assets/') && !rel.includes('..') && /^(png|jpe?g)$/.test(ext) ? await contentRepo.readFile(rel) : null;
-      const image = bytes ? { data: bytes, type: MEDIA_TYPES[ext], name: rel.split('/').pop() } : null;
-      const sent = await postiz.sendPost(postizConfig, { post, url: `${SITE_URL}/blog/${post.slug}`, image });
-      out.push({ id: post.id, title: post.title, ok: true, date: sent.date });
-    } catch (err) {
-      console.error('Google Business post failed:', err.message);
-      failed.set(post.id, err.message.slice(0, 300));
-      out.push({ id: post.id, title: post.title, ok: false, error: err.message });
+let googleBusy = false;
+async function processGoogleQueue({ fetchImpl = fetch, now = new Date() } = {}) {
+  if (googleBusy) return { skipped: true };
+  googleBusy = true;
+  try {
+    const state = await googleState();
+    if (!googleConnected(state) || !state.target || !(state.queue || []).length) return { sent: 0 };
+    const due = state.queue.filter((q) => new Date(q.notBefore) <= now && (!q.nextTryAt || new Date(q.nextTryAt) <= now));
+    if (!due.length) return { sent: 0 };
+    const posts = (await contentRepo.readJSON('content/posts.json', {})).posts || [];
+    const results = {};
+    let token = null;
+    for (const q of due) {
+      const post = posts.find((p) => String(p.id) === q.postId);
+      if (!post || post.status !== 'published' || post.postToGoogle === false) { results[q.postId] = { drop: true }; continue; }
+      const url = `${SITE_URL}/blog/${post.slug}`;
+      const ext = String(post.image || '').split('.').pop().toLowerCase();
+      const imageUrl = /^\/assets\//.test(post.image || '') && ['jpg', 'jpeg', 'png'].includes(ext) ? SITE_URL + encodeURI(post.image) : '';
+      try {
+        // Wait until the website has published the article (and its photo).
+        const live = await fetchImpl(url, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
+        const imgLive = !imageUrl || await fetchImpl(imageUrl, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
+        if (!live || !imgLive) {
+          results[q.postId] = { wait: true, error: 'Waiting for the website to publish the article.' };
+          continue;
+        }
+        if (!token) token = await google.accessToken(googleConfig, google.decrypt(config.sessionSecret, state.connection.refreshToken), fetchImpl);
+        const sent = await google.createPost(token, state.target, { post, url, imageUrl }, fetchImpl);
+        results[q.postId] = { sent, title: post.title };
+      } catch (err) {
+        console.error(`Google Business post ${q.postId} failed:`, err.message);
+        results[q.postId] = { error: err.message.slice(0, 300), setup: Boolean(err.setup) };
+        if (err.setup) break; // the same problem would stop every other post too
+      }
     }
-  }
-  // Replace the "sent" mark with the error on failures, so the next save of that post tries again.
-  if (failed.size) {
-    const mark = (p) => { if (failed.has(p.id)) { delete p.googlePostedAt; p.googleError = failed.get(p.id); } };
-    data.posts.forEach(mark);
-    try {
-      await contentRepo.commit('Google Business post failed; will retry on next save', async (repo) => {
-        const current = await repo.readJSON(file, {});
-        (current.posts || []).forEach(mark);
-        return content.buildSave(repo, 'posts', content.normalize('posts', current));
+    let sentCount = 0;
+    await saveGoogle('Google Business Profile updates', (s) => {
+      s.queue = s.queue.filter((q) => {
+        const r = results[q.postId];
+        if (!r) return true;
+        if (r.drop) return false;
+        if (r.sent) { s.sent[q.postId] = { at: now.toISOString(), name: r.sent.name, url: r.sent.searchUrl, title: r.title }; sentCount += 1; return false; }
+        q.lastError = r.error;
+        if (!r.wait) q.attempts = (q.attempts || 0) + 1;
+        const ageDays = (now - new Date(q.queuedAt)) / 86400000;
+        if (ageDays > GOOGLE_GIVE_UP_DAYS) { s.failed[q.postId] = { at: now.toISOString(), error: q.lastError }; return false; }
+        const minutes = r.wait ? 2 : Math.min(5 * 2 ** Math.min(q.attempts, 6), 60 * 6);
+        q.nextTryAt = new Date(now.getTime() + minutes * 60000).toISOString();
+        return true;
       });
-    } catch (err) { console.error('Could not clear Google mark:', err.message); }
+    });
+    return { sent: sentCount };
+  } finally {
+    googleBusy = false;
   }
-  return out;
 }
+
+// State in the OAuth round trip: who started it, signed so it cannot be forged.
+function signState(payload) {
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  return `${body}.${crypto.createHmac('sha256', config.sessionSecret).update(`google:${body}`).digest('base64url')}`;
+}
+function readState(state) {
+  const [body, mac] = String(state || '').split('.');
+  if (!body || !mac) return null;
+  const expected = crypto.createHmac('sha256', config.sessionSecret).update(`google:${body}`).digest('base64url');
+  if (mac.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(expected))) return null;
+  try { const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); return p.exp > Date.now() ? p : null; } catch { return null; }
+}
+
+route('GET', '/api/google/status', { permission: 'content' }, async (req, res, { user, url }) => {
+  const s = await googleState();
+  const out = {
+    appConfigured: google.isAppConfigured(googleConfig),
+    redirectUri: googleConfig.redirectUri,
+    connected: googleConnected(s),
+    connectedBy: s.connection ? s.connection.by : null,
+    connectedAt: s.connection ? s.connection.at : null,
+    target: s.target || null,
+    queue: s.queue || [], sent: s.sent || {}, failed: s.failed || {},
+  };
+  // Administrators can ask for the list of locations, to choose which one to post to.
+  if (out.connected && url.searchParams.get('locations') === '1' && auth.can(user, 'settings')) {
+    try {
+      const token = await google.accessToken(googleConfig, google.decrypt(config.sessionSecret, s.connection.refreshToken));
+      out.locations = await google.listLocations(token);
+    } catch (err) { out.locationsError = err.message; }
+  }
+  json(res, 200, out);
+});
+
+route('GET', '/api/google/connect', { permission: 'settings' }, async (req, res, { user }) => {
+  if (!google.isAppConfigured(googleConfig)) throw new HttpError(400, 'Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in DigitalOcean first (see README-GOOGLE-BUSINESS.md).');
+  json(res, 200, { url: google.authUrl(googleConfig, signState({ uid: user.id, exp: Date.now() + 15 * 60000 })) });
+});
+
+// Google sends the browser back here after the clinic's account approved access.
+route('GET', '/api/google/callback', { public: true }, async (req, res, { url }) => {
+  const back = (result) => send(res, 302, '', 'text/plain', { Location: `/admin/#/settings?google=${result}` });
+  const st = readState(url.searchParams.get('state'));
+  if (!st) return back('expired');
+  const user = await findUser((u) => u.id === st.uid);
+  if (user && user.active === false) return back('denied');
+  if (!user || !auth.can(user, 'settings')) return back('denied');
+  if (url.searchParams.get('error') || !url.searchParams.get('code')) return back('cancelled');
+  let tokens;
+  try { tokens = await google.exchangeCode(googleConfig, url.searchParams.get('code')); } catch (err) { console.error(err.message); return back('failed'); }
+  if (!tokens.refresh_token) return back('norefresh');
+  // Pick the location automatically when there is only one (Google may refuse the list
+  // until API access is approved; then it is chosen later in Settings).
+  let target = null;
+  try {
+    const locations = await google.listLocations(tokens.access_token);
+    if (locations.length === 1) target = locations[0];
+  } catch (err) { console.error('Listing Google locations failed:', err.message); }
+  await saveGoogle(`Connect Google Business Profile\n\nBy ${user.username}.`, (s) => {
+    s.connection = { refreshToken: google.encrypt(config.sessionSecret, tokens.refresh_token), by: user.username, at: new Date().toISOString() };
+    if (target) s.target = target;
+  });
+  back('connected');
+});
+
+route('PUT', '/api/google/target', { permission: 'settings' }, async (req, res, { user, body }) => {
+  const s = await googleState();
+  if (!googleConnected(s)) throw new HttpError(400, 'Connect Google Business Profile first.');
+  const token = await google.accessToken(googleConfig, google.decrypt(config.sessionSecret, s.connection.refreshToken));
+  const match = (await google.listLocations(token)).find((l) => l.location === body.location);
+  if (!match) throw new HttpError(400, 'That location is not managed by the connected Google account.');
+  await saveGoogle(`Choose Google Business location\n\nBy ${user.username}.`, (st) => { st.target = match; });
+  json(res, 200, { ok: true, target: match });
+});
+
+route('POST', '/api/google/disconnect', { permission: 'settings', noBody: true }, async (req, res, { user }) => {
+  await saveGoogle(`Disconnect Google Business Profile\n\nBy ${user.username}.`, (s) => { delete s.connection; delete s.target; });
+  json(res, 200, { ok: true });
+});
+
+// Sends a post now, or again: puts it back in the queue.
+route('POST', /^\/api\/google\/queue\/(\d+)$/, { permission: 'content', noBody: true }, async (req, res, { params }) => {
+  const posts = (await contentRepo.readJSON('content/posts.json', {})).posts || [];
+  const post = posts.find((p) => String(p.id) === params[1]);
+  if (!post || post.status !== 'published') throw new HttpError(400, 'Only published posts can be sent to Google.');
+  await saveGoogle(`Queue post ${post.id} for Google Business Profile`, (s) => {
+    const now = new Date().toISOString();
+    delete s.failed[params[1]];
+    delete s.sent[params[1]];
+    s.queue = s.queue.filter((q) => q.postId !== params[1]);
+    s.queue.push({ postId: params[1], queuedAt: now, notBefore: now, attempts: 0 });
+  });
+  processGoogleQueue().catch((err) => console.error(err));
+  json(res, 200, { ok: true });
+});
 
 // --- media -------------------------------------------------------------------
 function sniffType(buffer) {
@@ -794,7 +944,11 @@ if (require.main === module) {
     console.log(`Deva admin API on port ${config.port} — content: ${contentRepo.kind}${contentRepo.repo ? ` (${contentRepo.repo})` : ''}, data: ${dataRepo.kind}${dataRepo.repo ? ` (${dataRepo.repo})` : ''}`);
     if (!config.sessionSecret) console.warn('SESSION_SECRET is not set: sign-in is disabled.');
     if (config.production && dataRepo.kind === 'local') console.warn('DATA_REPO/GITHUB_TOKEN not set: appointments and users are stored on the container disk and will be lost on redeploy.');
+    // Sends queued blog posts to Google Business Profile once they are live on the website.
+    const tick = () => processGoogleQueue().catch((err) => console.error('Google queue:', err.message));
+    setTimeout(tick, 30000).unref();
+    setInterval(tick, 2 * 60000).unref();
   });
 }
 
-module.exports = { server, config };
+module.exports = { server, config, processGoogleQueue };
