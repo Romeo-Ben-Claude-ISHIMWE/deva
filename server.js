@@ -14,6 +14,7 @@ const booking = require('./lib/booking');
 const whatsapp = require('./lib/whatsapp');
 const google = require('./lib/google-business');
 const gcal = require('./lib/google-calendar');
+const liveSchedules = require('./lib/live-schedule');
 const gmail = require('./lib/gmail');
 const { SITE_URL } = require('./cms/render');
 
@@ -893,6 +894,51 @@ function withoutBusy(slots, iso, busy, taken, minutes) {
   if (!busy || !busy.length) return slots;
   return slots.filter((t) => (taken[t] || 0) > 0 || !gcal.overlaps(gcal.slotRange(iso, t, minutes), busy));
 }
+
+// The public schedule, live: each doctor's hours for the next days, less the busy times on their
+// own Google Calendar. Only days that Google changes are returned; kept two minutes.
+async function liveSchedule(days = 14, fetchImpl = fetch) {
+  const s = await googleState();
+  if (!googleFeatures(s).calendar) return { live: false };
+  const hit = busyCache.get(`live|${days}`);
+  if (hit && Date.now() - hit.at < 120000) return hit.busy;
+  const [{ doctorsData, settings }, contacts] = await Promise.all([bookingContext(), bookingContacts()]);
+  const rows = (doctorsData.schedule || []).filter((r) => r.doctorId && (contacts.doctors[r.doctorId] || {}).email);
+  const emails = [...new Set(rows.map((r) => contacts.doctors[r.doctorId].email))];
+  const out = { live: true, updatedAt: new Date().toISOString(), doctors: 0, days: {} };
+  if (emails.length) {
+    const today = schedule.todayInClinic();
+    const end = schedule.addDays(today, days);
+    const months = [...new Set(Array.from({ length: days }, (_, i) => schedule.addDays(today, i).slice(0, 7)))];
+    const [busyBy, booked] = await Promise.all([
+      gcal.freeBusy(await googleToken(s, fetchImpl), emails, `${today}T00:00:00${gcal.clinicOffset(today)}`, `${end}T00:00:00${gcal.clinicOffset(end)}`, fetchImpl),
+      Promise.all(months.map(readAppointments)).then((m) => m.flat()),
+    ]);
+    for (const row of rows) {
+      const b = busyBy[contacts.doctors[row.doctorId].email];
+      if (!b || !b.busy) continue;
+      out.doctors += 1;
+      for (let i = 0; i < days; i++) {
+        const iso = schedule.addDays(today, i);
+        const change = liveSchedules.liveDay({
+          iso, busy: b.busy, slotMinutes: settings.slotMinutes,
+          slots: schedule.availabilityOn(row, iso, doctorsData.exceptions).slots,
+          booked: Object.keys(booking.takenMap(booked, row.id, iso)),
+        });
+        if (change) (out.days[row.id] = out.days[row.id] || {})[iso] = change;
+      }
+    }
+  }
+  busyCache.set(`live|${days}`, { at: Date.now(), busy: out });
+  return out;
+}
+
+route('GET', '/api/schedule/live', { public: true }, async (req, res) => {
+  if (rateLimit(`live:${clientIp(req)}`, 60, 60 * 1000)) throw new HttpError(429, 'Too many requests. Please wait a minute.');
+  let out;
+  try { out = await liveSchedule(); } catch (err) { console.error('Live schedule:', err.message); out = { live: false }; }
+  send(res, 200, JSON.stringify(out), 'application/json; charset=utf-8', { 'Cache-Control': 'no-store' });
+});
 
 route('GET', '/api/booking-contacts', { permission: 'settings' }, async (req, res, { url }) => {
   const [{ doctorsData }, contacts, s] = await Promise.all([bookingContext(), bookingContacts(), googleState()]);

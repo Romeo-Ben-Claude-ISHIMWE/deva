@@ -54,3 +54,20 @@ template, **deva_staff_new_booking** (category Utility), with this text:
 > New website booking {{1}}: {{2}} with {{3}} on {{4}} at {{5}}. Patient phone: {{6}}. Open the dashboard to confirm it.
 
 Until then, staff are told by email.
+
+## Live doctor hours on the public schedule
+
+The "Next 7 days" table on the home page (and the 14-day cards on each doctor's page) read
+`GET /api/schedule/live` when the page opens and every two minutes after. For every doctor whose
+Google email is filled in under **Settings → Booking notifications**, the website asks Google for
+that doctor's busy times (free/busy only — no event titles or details) and takes them out of the
+doctor's hours:
+
+- A doctor blocks part of a day in their Google Calendar → the table shows the shorter hours with an
+  "Updated" tag.
+- A doctor blocks the whole working day → the table shows "Not available".
+- Website bookings are not counted: a booked patient does not shorten the doctor's public hours.
+
+A green "Live from our doctors' calendars · updated …" line shows when this is working. If Google is
+not connected, the page shows the normal hours, as before. Results are kept two minutes on the
+server, so a change in Google Calendar shows within about two minutes.

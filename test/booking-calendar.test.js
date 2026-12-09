@@ -218,3 +218,34 @@ test('Google refusing a call keeps the booking and retries later', async () => {
   assert.ok(appt.calendar.eventId);
   assert.equal(appt.calendar.error, '');
 });
+
+test('live hours: working hours less Google busy times, website bookings not counted', () => {
+  const live = require('../lib/live-schedule');
+  const slots = [{ start: '09:00', end: '18:00' }];
+  // Busy 11:00–12:30 Kigali (09:00–10:30Z) and a website booking at 15:00, which Google also shows busy.
+  const busy = [[Date.parse('2026-12-16T09:00:00Z'), Date.parse('2026-12-16T10:30:00Z')], [Date.parse('2026-12-16T13:00:00Z'), Date.parse('2026-12-16T13:30:00Z')]];
+  assert.deepEqual(live.liveDay({ iso: '2026-12-16', slots, busy, booked: ['15:00'] }), { slots: [{ start: '09:00', end: '11:00' }, { start: '12:30', end: '18:00' }], off: false });
+  assert.equal(live.liveDay({ iso: '2026-12-16', slots, busy: busy.slice(1), booked: ['15:00'] }), null);
+  assert.deepEqual(live.liveDay({ iso: '2026-12-16', slots, busy: [[Date.parse('2026-12-15T22:00:00Z'), Date.parse('2026-12-16T22:00:00Z')]] }), { slots: [], off: true });
+  assert.equal(live.liveDay({ iso: '2026-12-16', slots: [], busy }), null);
+});
+
+test('public live schedule follows the doctor\'s Google Calendar', async () => {
+  const api = client();
+  await api('POST', '/api/admin/login', { username: 'devamc', password: ownerPassword });
+  fake.busy = [{ start: `${day}T12:00:00Z`, end: `${day}T13:00:00Z` }, { start: `${day}T11:00:00Z`, end: `${day}T11:30:00Z` }]; // 14:00–15:00, and Jean's 13:00 booking
+  await api('PUT', '/api/booking-contacts', { reception: { email: RECEPTION }, doctors: { [ROW.doctorId]: { email: DOCTOR } } }); // clears the cache
+  const anon = client();
+  let res = (await anon('GET', '/api/schedule/live')).data;
+  assert.equal(res.live, true);
+  assert.equal(res.doctors, 1);
+  assert.deepEqual(res.days[ROW.id][day], { slots: [{ start: '13:00', end: '14:00' }, { start: '15:00', end: '16:00' }], off: false });
+  assert.equal(Object.keys(res.days).length, 1);
+  assert.ok(!JSON.stringify(res).includes(DOCTOR), 'no emails on the public page');
+
+  // A whole day blocked in Google Calendar: shown as not available.
+  fake.busy = [{ start: `${day}T06:00:00Z`, end: `${day}T18:00:00Z` }];
+  await api('PUT', '/api/booking-contacts', { reception: { email: RECEPTION }, doctors: { [ROW.doctorId]: { email: DOCTOR } } });
+  res = (await anon('GET', '/api/schedule/live')).data;
+  assert.deepEqual(res.days[ROW.id][day], { slots: [], off: true });
+});
