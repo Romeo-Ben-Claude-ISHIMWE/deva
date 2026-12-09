@@ -27,6 +27,10 @@
     '.deva-faq-item summary{cursor:pointer;padding:16px 18px;font-weight:700;font-size:18px;color:#1b2a38;list-style:none;display:flex;justify-content:space-between;gap:12px}' +
     '.deva-faq-item summary::-webkit-details-marker{display:none}.deva-faq-item summary::after{content:"+";color:#2da658;font-size:22px;line-height:1}' +
     '.deva-faq-item[open] summary::after{content:"\\2212"}.deva-faq-item p{padding:0 18px 16px;margin:0;font-size:17px;color:#4a5866}' +
+    '.deva-live-badge{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:#4a5866;margin:0 0 10px}' +
+    '.deva-live-badge i{width:9px;height:9px;border-radius:50%;background:#2da658;box-shadow:0 0 0 0 rgba(45,166,88,.6);animation:devaPulse 2s infinite}' +
+    '@keyframes devaPulse{0%{box-shadow:0 0 0 0 rgba(45,166,88,.6)}70%{box-shadow:0 0 0 8px rgba(45,166,88,0)}100%{box-shadow:0 0 0 0 rgba(45,166,88,0)}}' +
+    '.deva-pill.live{background:#e6f6ec;color:#1d7a40}' +
     '.deva-date-hint{font-size:14px;margin-top:6px}.deva-date-hint.ok{color:#2da658}.deva-date-hint.err{color:#d63638}';
   document.head.appendChild(style);
 
@@ -55,6 +59,9 @@
     return slots.map(function (s) { return time(s.start) + ' – ' + time(s.end); }).join(', ');
   }
   function on(data, row, iso) {
+    // Live change from the doctor's Google Calendar (fetched from /api/schedule/live).
+    var lv = data.live && data.live[row.id] && data.live[row.id][iso];
+    if (lv) return { slots: lv.off ? [] : lv.slots, ex: { kind: lv.off ? 'off' : 'hours', note: lv.off ? 'Not available' : 'Updated', live: true } };
     var ex = null;
     (data.exceptions || []).forEach(function (e) {
       if (e.scheduleId === row.id && e.from <= iso && iso <= e.to && (!ex || e.kind === 'off')) ex = e;
@@ -76,7 +83,7 @@
     var a = on(data, row, iso);
     var td = el('td');
     if (a.ex && a.ex.kind === 'off') td.appendChild(el('span', 'deva-pill off', a.ex.note || 'Not available'));
-    else if (a.ex) { td.appendChild(document.createTextNode(slotsText(a.slots) + ' ')); td.appendChild(el('span', 'deva-pill special', a.ex.note || 'Special hours')); }
+    else if (a.ex) { td.appendChild(document.createTextNode(slotsText(a.slots) + ' ')); td.appendChild(el('span', 'deva-pill ' + (a.ex.live ? 'live' : 'special'), a.ex.note || 'Special hours')); }
     else td.textContent = a.slots.length ? slotsText(a.slots) : '-';
     return td;
   }
@@ -88,6 +95,8 @@
     for (var i = 0; i < 7; i++) days.push(addDays(today, i));
     var live = box.querySelector('.deva-schedule-live');
     var usual = box.querySelector('.deva-schedule-usual');
+    live.textContent = '';
+    liveBadge(live, data);
 
     // Only special hours are listed above the table; days off just show as unavailable in it.
     var soon = (data.exceptions || []).filter(function (e) { return e.kind !== 'off' && e.to >= today && e.from <= addDays(today, 13); });
@@ -131,6 +140,7 @@
     table.appendChild(body);
     wrap.appendChild(table);
     live.appendChild(wrap);
+    if (box.querySelector('.deva-tabs')) return;
 
     var tabs = el('div', 'deva-tabs');
     tabs.setAttribute('role', 'tablist');
@@ -153,6 +163,8 @@
   function renderDoctor(box, data) {
     var today = todayIn(data.timeZone);
     var live = box.querySelector('.deva-schedule-live');
+    live.textContent = '';
+    liveBadge(live, data);
     live.appendChild(el('p', '', 'Next 14 days'));
     var grid = el('div', 'deva-days');
     for (var i = 0; i < 14; i++) {
@@ -175,12 +187,42 @@
     live.appendChild(el('p', '', 'Usual weekly hours'));
   }
 
+  // "Live" line above the schedule once the doctors' Google Calendars have been read.
+  function liveBadge(live, data) {
+    if (!data.liveAt) return;
+    var p = el('p', 'deva-live-badge');
+    p.appendChild(el('i'));
+    var at = new Date(data.liveAt).toLocaleTimeString('en-GB', { timeZone: data.timeZone, hour: 'numeric', minute: '2-digit', hour12: true });
+    p.appendChild(document.createTextNode('Live from our doctors\' calendars · updated ' + at));
+    live.appendChild(p);
+  }
+
   function initSchedules() {
+    var boxes = [];
     Array.prototype.forEach.call(document.querySelectorAll('.deva-schedule'), function (box) {
       var data = readData(box.querySelector('.deva-schedule-data'));
       if (!data || !data.rows || !data.rows.length) return;
-      if (box.getAttribute('data-mode') === 'doctor') renderDoctor(box, data); else renderAll(box, data);
+      var draw = function () { if (box.getAttribute('data-mode') === 'doctor') renderDoctor(box, data); else renderAll(box, data); };
+      draw();
+      boxes.push({ data: data, draw: draw });
     });
+    if (!boxes.length || !window.fetch) return;
+    // Doctors' Google Calendar changes: fetched now and every two minutes while the page is open.
+    function refresh() {
+      if (document.hidden) return;
+      fetch('/api/schedule/live', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (res) {
+        if (!res || !res.live || !res.doctors) return;
+        boxes.forEach(function (b) {
+          var before = JSON.stringify(b.data.live || null) + b.data.liveAt;
+          b.data.live = res.days || {};
+          b.data.liveAt = res.updatedAt;
+          if (JSON.stringify(b.data.live) + b.data.liveAt !== before) b.draw();
+        });
+      }).catch(function () {});
+    }
+    refresh();
+    setInterval(refresh, 120000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
   }
 
   // ------------------------------------------------------------ booking forms
