@@ -61,7 +61,8 @@
   function on(data, row, iso) {
     // Live change from the doctor's Google Calendar (fetched from /api/schedule/live).
     var lv = data.live && data.live[row.id] && data.live[row.id][iso];
-    if (lv) return { slots: lv.off ? [] : lv.slots, ex: { kind: lv.off ? 'off' : 'hours', note: lv.off ? 'Not available' : 'Updated', live: true } };
+    // Free time: hours less the appointments in the doctor's calendar.
+    if (lv) return { slots: lv.off ? [] : lv.slots, ex: lv.off ? { kind: 'off', note: 'Fully booked', live: true } : null };
     var ex = null;
     (data.exceptions || []).forEach(function (e) {
       if (e.scheduleId === row.id && e.from <= iso && iso <= e.to && (!ex || e.kind === 'off')) ex = e;
@@ -193,7 +194,7 @@
     var p = el('p', 'deva-live-badge');
     p.appendChild(el('i'));
     var at = new Date(data.liveAt).toLocaleTimeString('en-GB', { timeZone: data.timeZone, hour: 'numeric', minute: '2-digit', hour12: true });
-    p.appendChild(document.createTextNode('Live from our doctors\' calendars · updated ' + at));
+    p.appendChild(document.createTextNode('Live free times from our doctors\' calendars · updated ' + at));
     live.appendChild(p);
   }
 

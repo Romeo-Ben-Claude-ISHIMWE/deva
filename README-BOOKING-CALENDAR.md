@@ -55,19 +55,33 @@ template, **deva_staff_new_booking** (category Utility), with this text:
 
 Until then, staff are told by email.
 
-## Live doctor hours on the public schedule
+## Doctors' calendars in the clinic account
+
+The clinic's Google Calendar (devamedicalcenter@gmail.com) has one calendar per doctor
+("Dentist Benoit", "Dentist Dheeraj", …) where reception enters appointments. Under
+**Settings → Booking notifications**, choose each doctor's calendar in the **Calendar** column.
+For a doctor with a calendar chosen:
+
+- Website bookings are added straight into that calendar, titled like reception's entries
+  ("Name +2507… · online (DV-XXXX)"), with no invitation.
+- Any time taken in that calendar (by reception or online) can't be booked on the website.
+- The public schedule shows the doctor's free time (see below).
+
+New doctor: in Google Calendar, Other calendars → + → Create new calendar ("Dr …"), then choose it
+here. A doctor without a clinic calendar can still use their own Google account (Google email column).
+
+## Live free time on the public schedule
 
 The "Next 7 days" table on the home page (and the 14-day cards on each doctor's page) read
-`GET /api/schedule/live` when the page opens and every two minutes after. For every doctor whose
-Google email is filled in under **Settings → Booking notifications**, the website asks Google for
-that doctor's busy times (free/busy only — no event titles or details) and takes them out of the
-doctor's hours:
+`GET /api/schedule/live` when the page opens and every two minutes after. For each doctor with a
+calendar (clinic calendar or own Google account), the website asks Google for the busy times
+(free/busy only — no names, phones or event details) and shows the doctor's working hours less
+those times:
 
-- A doctor blocks part of a day in their Google Calendar → the table shows the shorter hours with an
-  "Updated" tag.
-- A doctor blocks the whole working day → the table shows "Not available".
-- Website bookings are not counted: a booked patient does not shorten the doctor's public hours.
+- Some appointments that day → the free parts of the hours, e.g. "9:00 AM – 10:00 AM, 1:00 PM – 6:00 PM".
+- Every hour taken (or the doctor blocked the day) → "Fully booked".
+- Gaps shorter than one booking slot (30 minutes) are not shown.
 
-A green "Live from our doctors' calendars · updated …" line shows when this is working. If Google is
-not connected, the page shows the normal hours, as before. Results are kept two minutes on the
-server, so a change in Google Calendar shows within about two minutes.
+A green "Live free times from our doctors' calendars · updated …" line shows when this is working.
+If Google is not connected, the page shows the normal hours, as before. Results are kept two minutes
+on the server, so a change in Google Calendar shows within about two minutes.
