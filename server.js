@@ -581,7 +581,7 @@ route('GET', '/api/availability', { public: true }, async (req, res, { url }) =>
   const last = schedule.addDays(today, settings.daysAhead - 1);
   const months = [...new Set(Array.from({ length: settings.daysAhead }, (_, i) => schedule.addDays(today, i).slice(0, 7)))];
   const booked = (await Promise.all(months.map(readAppointments))).flat();
-  const busy = await doctorBusy(((await bookingContacts()).doctors[row.doctorId] || {}).email, settings.daysAhead);
+  const busy = await doctorBusy(doctorCalendar((await bookingContacts()).doctors[row.doctorId]), settings.daysAhead);
   const days = [];
   for (let iso = today; iso <= last; iso = schedule.addDays(iso, 1)) {
     const a = schedule.availabilityOn(row, iso, doctorsData.exceptions);
@@ -620,7 +620,7 @@ route('POST', '/api/appointments', { public: true, limit: 16 * 1024 }, async (re
     throw new HttpError(400, 'That time is not in the doctor’s hours. Please pick another time.');
   }
   if (time) {
-    const busy = await doctorBusy(((await bookingContacts()).doctors[row.doctorId] || {}).email, settings.daysAhead);
+    const busy = await doctorBusy(doctorCalendar((await bookingContacts()).doctors[row.doctorId]), settings.daysAhead);
     const taken = booking.takenMap(await readAppointments(date.slice(0, 7)), row.id, date);
     if (!withoutBusy([time], date, busy, taken, settings.slotMinutes).length) throw new HttpError(409, 'Sorry, the doctor is not available at that time any more. Please choose another one.');
   }
@@ -863,6 +863,9 @@ function googleFeatures(s) {
   return s.connection.scopes ? google.granted(s.connection.scopes) : { business: true, calendar: false, gmail: false };
 }
 const bookingCalendarId = (s) => (s.calendar && s.calendar.id) || 'primary';
+// Where a doctor's appointments live: one of the clinic account's own calendars ("Dentist Benoit"),
+// or else the doctor's personal Google account (shared free/busy with the clinic).
+const doctorCalendar = (c) => (c && (c.calendarId || c.email)) || '';
 const googleToken = (s, fetchImpl) => google.accessToken(googleConfig, google.decrypt(config.sessionSecret, s.connection.refreshToken), fetchImpl);
 const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 const whenText = (a) => `${longDate(a.date)}${a.timeLabel ? ` at ${a.timeLabel}` : ''}`;
@@ -895,36 +898,29 @@ function withoutBusy(slots, iso, busy, taken, minutes) {
   return slots.filter((t) => (taken[t] || 0) > 0 || !gcal.overlaps(gcal.slotRange(iso, t, minutes), busy));
 }
 
-// The public schedule, live: each doctor's hours for the next days, less the busy times on their
-// own Google Calendar. Only days that Google changes are returned; kept two minutes.
+// The public schedule, live: each doctor's free time for the next days, i.e. their hours less the
+// appointments and blocks in their Google Calendar. Only days that change are returned; kept two minutes.
 async function liveSchedule(days = 14, fetchImpl = fetch) {
   const s = await googleState();
   if (!googleFeatures(s).calendar) return { live: false };
   const hit = busyCache.get(`live|${days}`);
   if (hit && Date.now() - hit.at < 120000) return hit.busy;
   const [{ doctorsData, settings }, contacts] = await Promise.all([bookingContext(), bookingContacts()]);
-  const rows = (doctorsData.schedule || []).filter((r) => r.doctorId && (contacts.doctors[r.doctorId] || {}).email);
-  const emails = [...new Set(rows.map((r) => contacts.doctors[r.doctorId].email))];
+  const rows = (doctorsData.schedule || []).filter((r) => r.doctorId && doctorCalendar(contacts.doctors[r.doctorId]));
+  const emails = [...new Set(rows.map((r) => doctorCalendar(contacts.doctors[r.doctorId])))];
   const out = { live: true, updatedAt: new Date().toISOString(), doctors: 0, days: {} };
   if (emails.length) {
     const today = schedule.todayInClinic();
     const end = schedule.addDays(today, days);
-    const months = [...new Set(Array.from({ length: days }, (_, i) => schedule.addDays(today, i).slice(0, 7)))];
-    const [busyBy, booked] = await Promise.all([
-      gcal.freeBusy(await googleToken(s, fetchImpl), emails, `${today}T00:00:00${gcal.clinicOffset(today)}`, `${end}T00:00:00${gcal.clinicOffset(end)}`, fetchImpl),
-      Promise.all(months.map(readAppointments)).then((m) => m.flat()),
-    ]);
+    const busyBy = await gcal.freeBusy(await googleToken(s, fetchImpl), emails, `${today}T00:00:00${gcal.clinicOffset(today)}`, `${end}T00:00:00${gcal.clinicOffset(end)}`, fetchImpl);
     for (const row of rows) {
-      const b = busyBy[contacts.doctors[row.doctorId].email];
+      const b = busyBy[doctorCalendar(contacts.doctors[row.doctorId])];
       if (!b || !b.busy) continue;
       out.doctors += 1;
       for (let i = 0; i < days; i++) {
         const iso = schedule.addDays(today, i);
-        const change = liveSchedules.liveDay({
-          iso, busy: b.busy, slotMinutes: settings.slotMinutes,
-          slots: schedule.availabilityOn(row, iso, doctorsData.exceptions).slots,
-          booked: Object.keys(booking.takenMap(booked, row.id, iso)),
-        });
+        // Free time: every appointment in the doctor's calendar, website ones included, is taken.
+        const change = liveSchedules.liveDay({ iso, busy: b.busy, minMinutes: settings.slotMinutes, slots: schedule.availabilityOn(row, iso, doctorsData.exceptions).slots });
         if (change) (out.days[row.id] = out.days[row.id] || {})[iso] = change;
       }
     }
@@ -944,11 +940,14 @@ route('GET', '/api/booking-contacts', { permission: 'settings' }, async (req, re
   const [{ doctorsData }, contacts, s] = await Promise.all([bookingContext(), bookingContacts(), googleState()]);
   const seen = new Set();
   const doctors = (doctorsData.schedule || []).filter((r) => r.doctorId && !seen.has(r.doctorId) && seen.add(r.doctorId))
-    .map((r) => ({ doctorId: r.doctorId, name: r.doctor, speciality: r.speciality || '', email: (contacts.doctors[r.doctorId] || {}).email || '', whatsapp: (contacts.doctors[r.doctorId] || {}).whatsapp || '' }));
+    .map((r) => { const c = contacts.doctors[r.doctorId] || {}; return { doctorId: r.doctorId, name: r.doctor, speciality: r.speciality || '', email: c.email || '', whatsapp: c.whatsapp || '', calendarId: c.calendarId || '' }; });
   const out = { reception: { email: contacts.reception.email || '', whatsapp: contacts.reception.whatsapp || '' }, doctors, features: googleFeatures(s), whatsapp: whatsapp.isConfigured(waConfig) };
+  if (out.features.calendar) {
+    try { out.calendars = (await gcal.listCalendars(await googleToken(s))).filter((c) => !c.primary).map(({ id, name }) => ({ id, name })); } catch (err) { out.calendarsError = err.message; }
+  }
   // Whether each doctor's calendar shares its busy times with the clinic account.
   if (url.searchParams.get('check') === '1' && out.features.calendar) {
-    const emails = doctors.map((d) => d.email).filter(Boolean);
+    const emails = [...new Set(doctors.map((d) => d.calendarId || d.email).filter(Boolean))];
     try {
       const today = schedule.todayInClinic();
       const r = await gcal.freeBusy(await googleToken(s), emails, `${today}T00:00:00${gcal.clinicOffset(today)}`, `${schedule.addDays(today, 1)}T00:00:00${gcal.clinicOffset(today)}`);
@@ -970,11 +969,22 @@ route('PUT', '/api/booking-contacts', { permission: 'settings' }, async (req, re
     return { email, whatsapp: phone || '' };
   };
   const next = { reception: contact(body.reception, 'reception'), doctors: {} };
+  let calendars = null; // the clinic account's calendars, read once when a doctor has one chosen
   for (const [id, c] of Object.entries(body.doctors || {})) {
     if (!known.has(String(id))) continue;
     const row = (doctorsData.schedule || []).find((r) => String(r.doctorId) === String(id));
     const v = contact(c, row ? row.doctor : 'a doctor');
-    if (v.email || v.whatsapp) next.doctors[id] = v;
+    const calendarId = clean(c && c.calendarId, 300);
+    if (calendarId) {
+      if (!calendars) {
+        const s = await googleState();
+        if (!googleFeatures(s).calendar) throw new HttpError(400, 'Connect Google first (Settings → Google), then choose the doctors’ calendars.');
+        calendars = await gcal.listCalendars(await googleToken(s));
+      }
+      if (!calendars.some((x) => x.id === calendarId)) throw new HttpError(400, `The calendar chosen for ${row ? row.doctor : 'a doctor'} is not in the clinic’s Google Calendar.`);
+      v.calendarId = calendarId;
+    }
+    if (v.email || v.whatsapp || v.calendarId) next.doctors[id] = v;
   }
   await dataRepo.commit(`Update booking notification contacts\n\nBy ${user.username}.`, async () => [{ path: CONTACTS_FILE, content: `${JSON.stringify(next, null, 2)}\n` }]);
   contactsCache = null;
@@ -1037,7 +1047,7 @@ async function syncOnce(fetchImpl, now) {
   if (!all.some((a) => pendingOut(a) || calendarDue(a))) return out;
 
   const [{ settings }, contacts] = await Promise.all([bookingContext(), bookingContacts()]);
-  const calendarId = bookingCalendarId(s);
+  const defaultCalendarId = bookingCalendarId(s);
   let token = null;
   const getToken = async () => token || (token = await googleToken(s, fetchImpl));
   const changes = new Map(); // file → [{ id, fn }]
@@ -1051,13 +1061,16 @@ async function syncOnce(fetchImpl, now) {
     if (feats.calendar && !calendarBlocked && a.time && a.scheduleId && a.date >= today) {
       const cal = a.calendar || {};
       const active = !booking.RELEASED.has(a.status);
-      const doctorEmail = (contacts.doctors[a.doctorId] || {}).email || '';
+      // Into the doctor's own clinic calendar when they have one, else the bookings calendar with the doctor invited.
+      const doc = contacts.doctors[a.doctorId] || {};
+      const calendarId = doc.calendarId || defaultCalendarId;
+      const doctorEmail = doc.calendarId ? '' : doc.email || '';
       const key = [calendarId, a.date, a.time, a.scheduleId, doctorEmail, settings.slotMinutes].join('|');
       const waiting = cal.nextTryAt && Date.parse(cal.nextTryAt) > now.getTime();
       const needs = active ? (!cal.eventId || cal.removed || cal.key !== key) : (cal.eventId && !cal.removed);
       if (needs && !waiting) {
         try {
-          const event = gcal.bookingEvent(a, { minutes: settings.slotMinutes, doctorEmail, siteUrl: SITE_URL });
+          const event = gcal.bookingEvent(a, { minutes: settings.slotMinutes, doctorEmail, siteUrl: SITE_URL, doctorsOwn: Boolean(doc.calendarId) });
           let next;
           if (!active) {
             await gcal.deleteEvent(await getToken(), cal.calendarId || calendarId, cal.eventId, fetchImpl);
@@ -1125,7 +1138,7 @@ async function syncOnce(fetchImpl, now) {
     lastReplyCheck = now.getTime();
     try {
       const end = schedule.addDays(today, settings.daysAhead + 1);
-      const replies = await gcal.doctorReplies(await getToken(), calendarId, `${today}T00:00:00${gcal.clinicOffset(today)}`, `${end}T00:00:00${gcal.clinicOffset(end)}`, fetchImpl);
+      const replies = await gcal.doctorReplies(await getToken(), defaultCalendarId, `${today}T00:00:00${gcal.clinicOffset(today)}`, `${end}T00:00:00${gcal.clinicOffset(end)}`, fetchImpl);
       for (const a of all) {
         const r = replies[a.id];
         if (r && a.calendar && r !== a.calendar.doctorReply) {

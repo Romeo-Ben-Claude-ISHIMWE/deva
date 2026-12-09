@@ -982,7 +982,7 @@
           const r = await api('GET', '/api/google/calendars');
           calBox.replaceChildren(field('Bookings calendar', h('select', { onchange: (ev) => guard(async () => { await api('PUT', '/api/google/calendar', { id: ev.target.value }); toast('Bookings calendar saved.'); draw(false); }) },
             r.calendars.map((c) => h('option', { value: c.id, selected: (c.primary ? 'primary' : c.id) === r.current || c.id === r.current }, c.primary ? `${c.name} (main calendar)` : c.name))),
-            'Bookings are added here, with the doctor invited. Upcoming bookings move here too when you change it.'));
+            'Bookings for doctors without their own calendar go here, with the doctor invited (doctors with a calendar chosen under Booking notifications get theirs in it).'));
         }, e.currentTarget) }, 'Change')));
       if (g.features.calendar) drawCal();
       const sentList = Object.entries(g.sent).sort((a, b) => b[1].at.localeCompare(a[1].at)).slice(0, 5);
@@ -1011,11 +1011,13 @@
     const body = h('div', {}, 'Loading…');
     const draw = async (check) => {
       const r = await api('GET', `/api/booking-contacts${check ? '?check=1' : ''}`);
-      const data = { reception: { ...r.reception }, doctors: Object.fromEntries(r.doctors.map((d) => [d.doctorId, { email: d.email, whatsapp: d.whatsapp }])) };
+      const data = { reception: { ...r.reception }, doctors: Object.fromEntries(r.doctors.map((d) => [d.doctorId, { email: d.email, whatsapp: d.whatsapp, calendarId: d.calendarId }])) };
+      const calPick = (d) => h('select', { 'aria-label': `${d.name} calendar`, onchange: (e) => { data.doctors[d.doctorId].calendarId = e.target.value; } },
+        h('option', { value: '' }, '— none —'), (r.calendars || []).map((c) => h('option', { value: c.id, selected: c.id === d.calendarId }, c.name)));
       const box = (obj, key, attrs) => h('input', { type: attrs.type || 'text', value: obj[key] || '', placeholder: attrs.placeholder || '', 'aria-label': attrs.label, oninput: (e) => { obj[key] = e.target.value.trim(); } });
-      const busyLabel = (email) => {
-        if (!email || !r.busyCheck) return '';
-        const v = r.busyCheck[email];
+      const busyLabel = (id) => {
+        if (!id || !r.busyCheck) return '';
+        const v = r.busyCheck[id];
         return v === 'ok' ? 'Busy times visible' : v === 'notFound' ? 'Not shared yet' : v ? `Error: ${v}` : '';
       };
       body.replaceChildren(
@@ -1023,14 +1025,17 @@
         h('div', { class: 'grid2' }, field('Email', box(data.reception, 'email', { type: 'email', label: 'Reception email', placeholder: 'reception@…' }), 'Gets an email for every new booking and every cancellation.'),
           field('WhatsApp', box(data.reception, 'whatsapp', { type: 'tel', label: 'Reception WhatsApp', placeholder: '0788 …' }), r.whatsapp ? 'Gets a WhatsApp message for every new booking.' : 'Used once WhatsApp Business is connected.')),
         h('h3', { class: 'appt-h' }, 'Doctors'),
-        h('p', { class: 'help' }, 'The email is the doctor’s Google account: bookings are sent there as calendar invitations, and the website hides the hours the doctor is busy in their own Google Calendar. For that, each doctor shares their calendar with the clinic account (Google Calendar → Settings → Share with specific people → “See only free/busy”).'),
+        h('p', { class: 'help' }, 'Calendar: the doctor’s calendar in the clinic’s Google Calendar (e.g. “Dentist Benoit”). Website bookings go straight into it, times already taken there cannot be booked online, and the public schedule shows the doctor’s free time from it. To add a doctor, create a calendar for them in Google Calendar (Other calendars → + → Create new calendar), then choose it here.'),
+        h('p', { class: 'help' }, 'Google email (only for a doctor without a clinic calendar): their own Google account. Bookings are sent there as invitations, and the doctor shares their calendar with the clinic account (“See only free/busy”).'),
+        r.calendarsError ? h('div', { class: 'notice warn' }, h('p', {}, `Could not read the clinic’s calendars: ${r.calendarsError}`)) : null,
         h('div', { class: 'table-wrap' }, h('table', { class: 'list-table' },
-          h('thead', {}, h('tr', {}, h('th', {}, 'Doctor'), h('th', {}, 'Google email'), h('th', {}, 'WhatsApp'), r.busyCheck ? h('th', {}, 'Calendar') : null)),
+          h('thead', {}, h('tr', {}, h('th', {}, 'Doctor'), r.calendars ? h('th', {}, 'Calendar') : null, h('th', {}, 'Google email'), h('th', {}, 'WhatsApp'), r.busyCheck ? h('th', {}, 'Check') : null)),
           h('tbody', {}, r.doctors.map((d) => h('tr', {},
             h('td', {}, d.name, d.speciality ? h('div', { class: 'help' }, d.speciality) : null),
+            r.calendars ? h('td', {}, calPick(d)) : null,
             h('td', {}, box(data.doctors[d.doctorId], 'email', { type: 'email', label: `${d.name} email` })),
             h('td', {}, box(data.doctors[d.doctorId], 'whatsapp', { type: 'tel', label: `${d.name} WhatsApp` })),
-            r.busyCheck ? h('td', {}, busyLabel(d.email)) : null))))),
+            r.busyCheck ? h('td', {}, busyLabel(d.calendarId || d.email)) : null))))),
         r.busyCheckError ? h('div', { class: 'notice warn' }, h('p', {}, r.busyCheckError)) : null,
         h('p', {}, h('button', { type: 'button', class: 'button-primary', onclick: (e) => guard(async () => { await api('PUT', '/api/booking-contacts', data); toast('Contacts saved.'); draw(r.features.calendar); }, e.currentTarget) }, 'Save contacts'), ' ',
           r.features.calendar ? h('button', { type: 'button', class: 'button', onclick: (e) => guard(() => draw(true), e.currentTarget) }, 'Check calendar sharing') : null));

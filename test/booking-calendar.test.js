@@ -32,6 +32,7 @@ while (sched.dayKeyOf(day) !== 'wed') day = sched.addDays(day, 1);
 }
 const ROW = JSON.parse(fs.readFileSync(path.join(contentDir, 'content', 'doctors.json'), 'utf8')).schedule[0];
 const DOCTOR = 'doctor@example.com';
+const DOCTOR_CAL = 'dentist-benoit@group.calendar.google.com';
 const RECEPTION = 'reception@example.com';
 const CLINIC = 'devamedicalcenter@gmail.com';
 
@@ -54,9 +55,9 @@ global.fetch = async (input, init = {}) => {
     return reply(200, { access_token: 'at-2' });
   }
   if (url.startsWith('https://mybusinessaccountmanagement.googleapis.com/')) return reply(429, { error: { message: 'Quota exceeded' } });
-  if (url.startsWith('https://www.googleapis.com/calendar/v3/users/me/calendarList')) return reply(200, { items: [{ id: CLINIC, summary: CLINIC, primary: true }, { id: 'bookings@group.calendar.google.com', summary: 'Deva bookings' }] });
+  if (url.startsWith('https://www.googleapis.com/calendar/v3/users/me/calendarList')) return reply(200, { items: [{ id: CLINIC, summary: CLINIC, primary: true }, { id: 'bookings@group.calendar.google.com', summary: 'Deva bookings' }, { id: DOCTOR_CAL, summary: 'Dentist Benoit' }] });
   if (url === 'https://www.googleapis.com/calendar/v3/freeBusy') {
-    return reply(200, { calendars: Object.fromEntries(body.items.map((i) => [i.id, i.id === DOCTOR ? { busy: fake.busy } : { errors: [{ reason: 'notFound' }] }])) });
+    return reply(200, { calendars: Object.fromEntries(body.items.map((i) => [i.id, i.id === DOCTOR || i.id === DOCTOR_CAL ? { busy: fake.busy } : { errors: [{ reason: 'notFound' }] }])) });
   }
   const ev = url.match(/^https:\/\/www\.googleapis\.com\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^?]+))?/);
   if (ev) {
@@ -120,7 +121,7 @@ test('booking → calendar event with doctor invited, emails, busy times hidden,
   assert.equal(status.email, CLINIC);
 
   // Choose a dedicated bookings calendar.
-  assert.equal((await api('GET', '/api/google/calendars')).data.calendars.length, 2);
+  assert.equal((await api('GET', '/api/google/calendars')).data.calendars.length, 3);
   assert.equal((await api('PUT', '/api/google/calendar', { id: 'bookings@group.calendar.google.com' })).status, 200);
   assert.equal((await api('GET', '/api/google/status')).data.calendar.name, 'Deva bookings');
 
@@ -230,22 +231,37 @@ test('live hours: working hours less Google busy times, website bookings not cou
   assert.equal(live.liveDay({ iso: '2026-12-16', slots: [], busy }), null);
 });
 
-test('public live schedule follows the doctor\'s Google Calendar', async () => {
+test('public live schedule shows each doctor\'s free time from their clinic calendar', async () => {
   const api = client();
   await api('POST', '/api/admin/login', { username: 'devamc', password: ownerPassword });
-  fake.busy = [{ start: `${day}T12:00:00Z`, end: `${day}T13:00:00Z` }, { start: `${day}T11:00:00Z`, end: `${day}T11:30:00Z` }]; // 14:00–15:00, and Jean's 13:00 booking
-  await api('PUT', '/api/booking-contacts', { reception: { email: RECEPTION }, doctors: { [ROW.doctorId]: { email: DOCTOR } } }); // clears the cache
+  // The doctor's appointments live in one of the clinic's own calendars ("Dentist Benoit").
+  assert.equal((await api('PUT', '/api/booking-contacts', { doctors: { [ROW.doctorId]: { calendarId: 'someone-else@group.calendar.google.com' } } })).status, 400);
+  fake.busy = [{ start: `${day}T12:00:00Z`, end: `${day}T13:00:00Z` }, { start: `${day}T11:00:00Z`, end: `${day}T11:30:00Z` }]; // 14:00–15:00 and 13:00–13:30
+  assert.equal((await api('PUT', '/api/booking-contacts', { reception: { email: RECEPTION }, doctors: { [ROW.doctorId]: { calendarId: DOCTOR_CAL } } })).status, 200);
+  const contacts = (await api('GET', '/api/booking-contacts')).data;
+  assert.deepEqual(contacts.calendars.map((c) => c.name), ['Deva bookings', 'Dentist Benoit']);
+  assert.equal(contacts.doctors.find((d) => d.doctorId === ROW.doctorId).calendarId, DOCTOR_CAL);
+
   const anon = client();
   let res = (await anon('GET', '/api/schedule/live')).data;
   assert.equal(res.live, true);
   assert.equal(res.doctors, 1);
-  assert.deepEqual(res.days[ROW.id][day], { slots: [{ start: '13:00', end: '14:00' }, { start: '15:00', end: '16:00' }], off: false });
-  assert.equal(Object.keys(res.days).length, 1);
-  assert.ok(!JSON.stringify(res).includes(DOCTOR), 'no emails on the public page');
+  assert.deepEqual(res.days[ROW.id][day], { slots: [{ start: '13:30', end: '14:00' }, { start: '15:00', end: '16:00' }], off: false });
+  assert.ok(!JSON.stringify(res).includes('dentist-benoit'), 'no calendar ids on the public page');
+  assert.deepEqual(await slotsOn(api), ['13:30', '15:00', '15:30']);
 
-  // A whole day blocked in Google Calendar: shown as not available.
+  // A new website booking goes straight into that calendar, titled like reception's entries.
+  const booked = await api('POST', '/api/appointments', { scheduleId: ROW.id, date: day, time: '15:30', name: 'Eric Ndayishimiye', phone: '0788 222 333', email: 'eric@example.com' });
+  assert.equal(booked.status, 201);
+  await syncBookings();
+  const insert = calls.filter((c) => c.method === 'POST' && /\/events\?/.test(c.url)).pop();
+  assert.match(insert.url, /calendars\/dentist-benoit%40group\.calendar\.google\.com\/events/);
+  assert.match(insert.body.summary, /^Eric Ndayishimiye \+250788222333 · online \(DV-/);
+  assert.deepEqual(insert.body.attendees, []);
+
+  // The whole day taken: fully booked.
   fake.busy = [{ start: `${day}T06:00:00Z`, end: `${day}T18:00:00Z` }];
-  await api('PUT', '/api/booking-contacts', { reception: { email: RECEPTION }, doctors: { [ROW.doctorId]: { email: DOCTOR } } });
+  await api('PUT', '/api/booking-contacts', { reception: { email: RECEPTION }, doctors: { [ROW.doctorId]: { calendarId: DOCTOR_CAL } } });
   res = (await anon('GET', '/api/schedule/live')).data;
   assert.deepEqual(res.days[ROW.id][day], { slots: [], off: true });
 });
