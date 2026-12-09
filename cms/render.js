@@ -101,7 +101,7 @@ function footer(s, posts, year) {
 </ul></div></div></div>
 <div class="col-lg-3 col-md-6"><div class="footer-widget widget widget_nav_menu"><h4 class="widget-title">Follow Us</h4><ul>${social}</ul></div></div>
 </div></div></div>
-<div class="copyright-area copyright-bg"><div class="container"><div class="row"><div class="col-lg-12"><div class="copyright-item"><div class="copyright-area-inner">&copy; ${year} ${esc(s.copyright)}</div></div></div></div></div></div>
+<div class="copyright-area copyright-bg"><div class="container"><div class="row"><div class="col-lg-12"><div class="copyright-item"><div class="copyright-area-inner">&copy; ${year} ${esc(s.copyright)} · <a href="${href('/privacy-policy')}">Privacy policy</a></div></div></div></div></div></div>
 </footer>`;
 }
 
