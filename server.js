@@ -13,6 +13,8 @@ const schedule = require('./cms/schedule');
 const booking = require('./lib/booking');
 const whatsapp = require('./lib/whatsapp');
 const google = require('./lib/google-business');
+const gcal = require('./lib/google-calendar');
+const gmail = require('./lib/gmail');
 const { SITE_URL } = require('./cms/render');
 
 const root = __dirname;
@@ -248,7 +250,14 @@ route('PUT', /^\/api\/content\/(settings|home|doctors|departments|posts|pages)$/
 const googleConfig = google.config();
 const GOOGLE_FILE = 'google-business.json';
 const GOOGLE_GIVE_UP_DAYS = 14;
-const googleState = () => dataRepo.readJSON(GOOGLE_FILE, {});
+// Read on every availability request too, so kept for 30 seconds (saveGoogle clears it).
+let googleCache = null;
+async function googleState() {
+  if (googleCache && Date.now() - googleCache.at < 30000) return googleCache.s;
+  const s = await dataRepo.readJSON(GOOGLE_FILE, {});
+  googleCache = { at: Date.now(), s };
+  return s;
+}
 const googleConnected = (s) => Boolean(google.isAppConfigured(googleConfig) && config.sessionSecret && s.connection && s.connection.refreshToken);
 
 async function saveGoogle(message, mutate) {
@@ -259,6 +268,8 @@ async function saveGoogle(message, mutate) {
     out = await mutate(s);
     return [{ path: GOOGLE_FILE, content: `${JSON.stringify(s, null, 2)}\n` }];
   });
+  googleCache = null;
+  busyCache.clear();
   return out;
 }
 
@@ -365,6 +376,9 @@ route('GET', '/api/google/status', { permission: 'content' }, async (req, res, {
     connected: googleConnected(s),
     connectedBy: s.connection ? s.connection.by : null,
     connectedAt: s.connection ? s.connection.at : null,
+    email: s.connection ? s.connection.email || '' : '',
+    features: googleFeatures(s),
+    calendar: s.calendar || { id: 'primary', name: 'Main calendar' },
     target: s.target || null,
     queue: s.queue || [], sent: s.sent || {}, failed: s.failed || {},
   };
@@ -403,7 +417,7 @@ route('GET', '/api/google/callback', { public: true }, async (req, res, { url })
     if (locations.length === 1) target = locations[0];
   } catch (err) { console.error('Listing Google locations failed:', err.message); }
   await saveGoogle(`Connect Google Business Profile\n\nBy ${user.username}.`, (s) => {
-    s.connection = { refreshToken: google.encrypt(config.sessionSecret, tokens.refresh_token), by: user.username, at: new Date().toISOString() };
+    s.connection = { refreshToken: google.encrypt(config.sessionSecret, tokens.refresh_token), by: user.username, at: new Date().toISOString(), scopes: tokens.scope || '', email: google.tokenEmail(tokens.id_token) };
     if (target) s.target = target;
   });
   back('connected');
@@ -566,10 +580,12 @@ route('GET', '/api/availability', { public: true }, async (req, res, { url }) =>
   const last = schedule.addDays(today, settings.daysAhead - 1);
   const months = [...new Set(Array.from({ length: settings.daysAhead }, (_, i) => schedule.addDays(today, i).slice(0, 7)))];
   const booked = (await Promise.all(months.map(readAppointments))).flat();
+  const busy = await doctorBusy(((await bookingContacts()).doctors[row.doctorId] || {}).email, settings.daysAhead);
   const days = [];
   for (let iso = today; iso <= last; iso = schedule.addDays(iso, 1)) {
     const a = schedule.availabilityOn(row, iso, doctorsData.exceptions);
-    const slots = booking.freeSlots({ row, iso, exceptions: doctorsData.exceptions, settings, taken: booking.takenMap(booked, row.id, iso) });
+    const taken = booking.takenMap(booked, row.id, iso);
+    const slots = withoutBusy(booking.freeSlots({ row, iso, exceptions: doctorsData.exceptions, settings, taken }), iso, busy, taken, settings.slotMinutes);
     days.push({ date: iso, slots, note: a.exception ? a.exception.note || (a.exception.kind === 'off' ? 'Not available' : 'Special hours') : '', working: a.slots.length > 0 });
   }
   send(res, 200, JSON.stringify({ enabled: true, slotMinutes: settings.slotMinutes, days }), 'application/json; charset=utf-8', { 'Cache-Control': 'no-store' });
@@ -585,6 +601,7 @@ route('POST', '/api/appointments', { public: true, limit: 16 * 1024 }, async (re
   if (!phone) throw new HttpError(400, 'Please enter a valid mobile number, for example 0788 123 456.');
   const email = clean(body.email, 160);
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Please check your email address.');
+  if (!email && body.time) throw new HttpError(400, 'Please enter your email address, so we can send your booking details.');
   const today = schedule.todayInClinic();
 
   // A booking for a time slot (from /book), or a general request (from the other forms).
@@ -601,6 +618,11 @@ route('POST', '/api/appointments', { public: true, limit: 16 * 1024 }, async (re
   if (time && !booking.slotStarts(row, date, doctorsData.exceptions, settings.slotMinutes).includes(time)) {
     throw new HttpError(400, 'That time is not in the doctor’s hours. Please pick another time.');
   }
+  if (time) {
+    const busy = await doctorBusy(((await bookingContacts()).doctors[row.doctorId] || {}).email, settings.daysAhead);
+    const taken = booking.takenMap(await readAppointments(date.slice(0, 7)), row.id, date);
+    if (!withoutBusy([time], date, busy, taken, settings.slotMinutes).length) throw new HttpError(409, 'Sorry, the doctor is not available at that time any more. Please choose another one.');
+  }
 
   const now = new Date();
   const record = {
@@ -614,6 +636,7 @@ route('POST', '/api/appointments', { public: true, limit: 16 * 1024 }, async (re
     message: clean(body.message, 2000), page: clean(body.page, 200), source: time ? 'booking-page' : 'form',
     notes: [], messages: [],
   };
+  record.outbox = await newBookingOutbox(record);
   const file = fileMonthOf(record);
   await dataRepo.commit(`New ${time ? 'booking' : 'appointment request'} ${record.reference}`, async (repo) => {
     const data = await repo.readJSON(appointmentsFile(file), { appointments: [] });
@@ -632,7 +655,8 @@ route('POST', '/api/appointments', { public: true, limit: 16 * 1024 }, async (re
     whatsappState = entry.status === 'sent' ? 'sent' : 'pending';
     await updateAppointment(file, record.id, `WhatsApp ${entry.status} ${record.reference}`, (a) => { a.messages = [...(a.messages || []), entry]; }).catch((e) => console.error('Could not log WhatsApp message', e));
   }
-  json(res, 201, { ok: true, reference: record.reference, doctor: record.doctorName, date: record.date, time: record.timeLabel, whatsapp: whatsappState });
+  kickSync(); // calendar event and emails
+  json(res, 201, { ok: true, reference: record.reference, doctor: record.doctorName, date: record.date, time: record.timeLabel, whatsapp: whatsappState, email: record.outbox.some((o) => o.to === 'patient') });
 });
 
 route('GET', '/api/appointments', { permission: 'appointments' }, async (req, res, { url }) => {
@@ -654,8 +678,11 @@ route('PATCH', /^\/api\/appointments\/([\w-]+)$/, { permission: 'appointments' }
     file = found.file;
   }
   if (body.status && !STATUSES.includes(body.status)) throw new HttpError(400, 'Unknown status.');
-  if (body.notify && !whatsapp.TEMPLATES[body.notify]) throw new HttpError(400, 'Unknown message.');
+  if (body.notify && (!whatsapp.TEMPLATES[body.notify] || body.notify === 'staff')) throw new HttpError(400, 'Unknown message.');
   const by = user.name || user.username;
+  const gFeats = googleFeatures(await googleState());
+  const emailKind = (body.date || body.time) ? 'moved' : (body.status === 'confirmed' && body.notify === 'confirmed' ? 'confirmed' : '');
+  const queueEmail = (item) => { if (emailKind && gFeats.gmail && item.email && item.date) item.outbox = [...(item.outbox || []), outboxItem('email', 'patient', emailKind)]; };
 
   // Changing the day or time: check the new slot first.
   let move = null;
@@ -684,6 +711,7 @@ route('PATCH', /^\/api\/appointments\/([\w-]+)$/, { permission: 'appointments' }
       const [item] = from.appointments.splice(i, 1);
       Object.assign(item, { scheduleId: move.row.id, doctorId: move.row.doctorId, doctorName: move.row.doctor, speciality: move.row.speciality, date: move.date, time: move.time, timeLabel: schedule.formatTime(move.time), updatedAt: new Date().toISOString() });
       item.notes = [...(item.notes || []), { at: new Date().toISOString(), by, text: `Moved to ${move.date} ${move.time}` }];
+      queueEmail(item);
       to.appointments = [...(to.appointments || []), item];
       updated = { ...item, file: move.date.slice(0, 7) };
       return [{ path: fromPath, content: from }, { path: toPath, content: to }];
@@ -697,6 +725,7 @@ route('PATCH', /^\/api\/appointments\/([\w-]+)$/, { permission: 'appointments' }
       if (body.status) item.status = body.status;
       if (body.note) item.notes = [...(item.notes || []), { at: new Date().toISOString(), by, text: clean(body.note, 1000) }];
       if (body.markRead) item.unread = false;
+      queueEmail(item);
     });
   }
 
@@ -727,6 +756,7 @@ route('PATCH', /^\/api\/appointments\/([\w-]+)$/, { permission: 'appointments' }
       updated = await updateAppointment(updated.file, updated.id, `WhatsApp ${entry.status} ${updated.reference || updated.id}`, (a) => { a.messages = [...(a.messages || []), entry]; });
     }
   }
+  kickSync(); // moves and cancellations reach the calendar; emails go out
   json(res, 200, { ok: true, appointment: updated, manualUrl, warning });
 });
 
@@ -754,6 +784,7 @@ route('POST', '/api/whatsapp/webhook', { public: true, raw: true }, async (req, 
 
 async function applyWebhook(statuses, replies) {
   const all = await recentAppointments();
+  const tellReception = googleFeatures(await googleState()).gmail && Boolean((await bookingContacts()).reception.email);
   const byMessage = new Map();
   for (const a of all) for (const m of a.messages || []) if (m.waId) byMessage.set(m.waId, a);
   const changes = new Map(); // file → [fn(appointments)]
@@ -788,6 +819,7 @@ async function applyWebhook(statuses, replies) {
       } else if (r.action === 'cancel') {
         item.status = 'cancelled';
         item.cancelledBy = 'patient';
+        if (tellReception) item.outbox = [...(item.outbox || []), outboxItem('email', 'reception', 'cancelled')];
         later.set(item.id, { item, text: `Your appointment ${item.reference} has been cancelled. Reply here or book again on devamc.com/book whenever you need us.` });
       } else {
         item.unread = true;
@@ -801,6 +833,7 @@ async function applyWebhook(statuses, replies) {
       return [{ path: appointmentsFile(file), content: data }];
     });
   }
+  if (changes.size) kickSync();
   // Replies inside the 24-hour window may be free text.
   for (const { item, text } of later.values()) {
     const entry = { at: new Date().toISOString(), dir: 'out', kind: 'text', text, status: 'sent', waId: '' };
@@ -808,6 +841,263 @@ async function applyWebhook(statuses, replies) {
     const file = fileMonthOf(item);
     await updateAppointment(file, item.id, 'WhatsApp reply', (x) => { x.messages = [...(x.messages || []), entry]; }).catch((e) => console.error(e));
   }
+}
+
+// --- Bookings in Google Calendar and Gmail ------------------------------------
+// Each website booking becomes an event in the clinic's calendar with the doctor invited as a guest,
+// and emails go to the patient and reception. A background job keeps the calendar in step with the
+// dashboard (moves, cancellations), retries what Google refused and reads the doctors' replies.
+// Staff contacts are private, so they live in the data repo, never in the public content.
+const CONTACTS_FILE = 'booking-contacts.json';
+let contactsCache = null;
+async function bookingContacts() {
+  if (contactsCache && Date.now() - contactsCache.at < 60000) return contactsCache.c;
+  const c = await dataRepo.readJSON(CONTACTS_FILE, {});
+  contactsCache = { at: Date.now(), c: { reception: c.reception || {}, doctors: c.doctors || {} } };
+  return contactsCache.c;
+}
+// What the Google connection may do: { business, calendar, gmail }.
+function googleFeatures(s) {
+  if (!googleConnected(s)) return { business: false, calendar: false, gmail: false };
+  return s.connection.scopes ? google.granted(s.connection.scopes) : { business: true, calendar: false, gmail: false };
+}
+const bookingCalendarId = (s) => (s.calendar && s.calendar.id) || 'primary';
+const googleToken = (s, fetchImpl) => google.accessToken(googleConfig, google.decrypt(config.sessionSecret, s.connection.refreshToken), fetchImpl);
+const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+const whenText = (a) => `${longDate(a.date)}${a.timeLabel ? ` at ${a.timeLabel}` : ''}`;
+const outboxItem = (channel, to, kind) => ({ id: crypto.randomBytes(4).toString('hex'), channel, to, kind, status: 'pending', at: new Date().toISOString() });
+
+// Busy times on a doctor's own Google Calendar (they share free/busy with the clinic account),
+// kept two minutes. null = unknown: the website then offers its normal hours.
+const busyCache = new Map();
+async function doctorBusy(email, days, fetchImpl = fetch) {
+  if (!email) return null;
+  const key = `${email}|${days}`;
+  const hit = busyCache.get(key);
+  if (hit && Date.now() - hit.at < 120000) return hit.busy;
+  const s = await googleState();
+  if (!googleFeatures(s).calendar) return null;
+  let busy = null;
+  try {
+    const today = schedule.todayInClinic();
+    const end = schedule.addDays(today, days + 1);
+    const r = await gcal.freeBusy(await googleToken(s, fetchImpl), [email], `${today}T00:00:00${gcal.clinicOffset(today)}`, `${end}T00:00:00${gcal.clinicOffset(end)}`, fetchImpl);
+    busy = r[email] && r[email].busy ? r[email].busy : null;
+  } catch (err) { console.error('Doctor busy times:', err.message); }
+  busyCache.set(key, { at: Date.now(), busy });
+  return busy;
+}
+// Drops the slots that clash with the doctor's busy times. A slot someone already booked on the
+// website stays (its own invitation makes it look busy); perSlot decides those.
+function withoutBusy(slots, iso, busy, taken, minutes) {
+  if (!busy || !busy.length) return slots;
+  return slots.filter((t) => (taken[t] || 0) > 0 || !gcal.overlaps(gcal.slotRange(iso, t, minutes), busy));
+}
+
+route('GET', '/api/booking-contacts', { permission: 'settings' }, async (req, res, { url }) => {
+  const [{ doctorsData }, contacts, s] = await Promise.all([bookingContext(), bookingContacts(), googleState()]);
+  const seen = new Set();
+  const doctors = (doctorsData.schedule || []).filter((r) => r.doctorId && !seen.has(r.doctorId) && seen.add(r.doctorId))
+    .map((r) => ({ doctorId: r.doctorId, name: r.doctor, speciality: r.speciality || '', email: (contacts.doctors[r.doctorId] || {}).email || '', whatsapp: (contacts.doctors[r.doctorId] || {}).whatsapp || '' }));
+  const out = { reception: { email: contacts.reception.email || '', whatsapp: contacts.reception.whatsapp || '' }, doctors, features: googleFeatures(s), whatsapp: whatsapp.isConfigured(waConfig) };
+  // Whether each doctor's calendar shares its busy times with the clinic account.
+  if (url.searchParams.get('check') === '1' && out.features.calendar) {
+    const emails = doctors.map((d) => d.email).filter(Boolean);
+    try {
+      const today = schedule.todayInClinic();
+      const r = await gcal.freeBusy(await googleToken(s), emails, `${today}T00:00:00${gcal.clinicOffset(today)}`, `${schedule.addDays(today, 1)}T00:00:00${gcal.clinicOffset(today)}`);
+      out.busyCheck = Object.fromEntries(emails.map((e) => [e, r[e] && r[e].error ? r[e].error : 'ok']));
+    } catch (err) { out.busyCheckError = err.message; }
+  }
+  json(res, 200, out);
+});
+
+route('PUT', '/api/booking-contacts', { permission: 'settings' }, async (req, res, { user, body }) => {
+  const { doctorsData, settings } = await bookingContext();
+  const known = new Set((doctorsData.schedule || []).map((r) => String(r.doctorId)));
+  const contact = (c, who) => {
+    const email = clean(c && c.email, 160).toLowerCase();
+    if (email && !validEmail(email)) throw new HttpError(400, `Check the email address for ${who}.`);
+    const raw = clean(c && c.whatsapp, 40);
+    const phone = raw ? booking.normalizePhone(raw, settings.countryCode) : '';
+    if (raw && !phone) throw new HttpError(400, `Check the WhatsApp number for ${who}.`);
+    return { email, whatsapp: phone || '' };
+  };
+  const next = { reception: contact(body.reception, 'reception'), doctors: {} };
+  for (const [id, c] of Object.entries(body.doctors || {})) {
+    if (!known.has(String(id))) continue;
+    const row = (doctorsData.schedule || []).find((r) => String(r.doctorId) === String(id));
+    const v = contact(c, row ? row.doctor : 'a doctor');
+    if (v.email || v.whatsapp) next.doctors[id] = v;
+  }
+  await dataRepo.commit(`Update booking notification contacts\n\nBy ${user.username}.`, async () => [{ path: CONTACTS_FILE, content: `${JSON.stringify(next, null, 2)}\n` }]);
+  contactsCache = null;
+  busyCache.clear();
+  kickSync();
+  json(res, 200, { ok: true });
+});
+
+route('GET', '/api/google/calendars', { permission: 'settings' }, async (req, res) => {
+  const s = await googleState();
+  if (!googleFeatures(s).calendar) throw new HttpError(400, 'Connect Google with Calendar access first (Settings → Google → Reconnect).');
+  json(res, 200, { calendars: await gcal.listCalendars(await googleToken(s)), current: bookingCalendarId(s) });
+});
+
+route('PUT', '/api/google/calendar', { permission: 'settings' }, async (req, res, { user, body }) => {
+  const s = await googleState();
+  if (!googleFeatures(s).calendar) throw new HttpError(400, 'Connect Google with Calendar access first.');
+  const match = (await gcal.listCalendars(await googleToken(s))).find((c) => c.id === body.id);
+  if (!match) throw new HttpError(400, 'That calendar is not one the connected Google account can edit.');
+  await saveGoogle(`Choose bookings calendar\n\nBy ${user.username}.`, (st) => { st.calendar = { id: match.primary ? 'primary' : match.id, name: match.name }; });
+  kickSync();
+  json(res, 200, { ok: true });
+});
+
+// The messages that go out for a new booking; added to the booking, sent by the job below.
+async function newBookingOutbox(record) {
+  const [s, contacts] = await Promise.all([googleState(), bookingContacts()]);
+  const feats = googleFeatures(s);
+  const out = [];
+  if (feats.gmail && record.email) out.push(outboxItem('email', 'patient', 'booked'));
+  if (feats.gmail && contacts.reception.email) out.push(outboxItem('email', 'reception', 'new'));
+  if (whatsapp.isConfigured(waConfig) && contacts.reception.whatsapp) out.push(outboxItem('whatsapp', 'reception', 'new'));
+  const doc = contacts.doctors[record.doctorId] || {};
+  if (whatsapp.isConfigured(waConfig) && doc.whatsapp && record.time) out.push(outboxItem('whatsapp', 'doctor', 'new'));
+  return out;
+}
+
+let syncRunning = false;
+let syncAgain = false;
+let lastReplyCheck = 0;
+function kickSync() { syncBookings().catch((err) => console.error('Booking sync:', err.message)); }
+async function syncBookings({ fetchImpl = fetch, now = new Date() } = {}) {
+  if (syncRunning) { syncAgain = true; return { skipped: true }; }
+  syncRunning = true;
+  try {
+    let result;
+    do { syncAgain = false; result = await syncOnce(fetchImpl, now); } while (syncAgain);
+    return result;
+  } finally { syncRunning = false; }
+}
+
+async function syncOnce(fetchImpl, now) {
+  const out = { events: 0, emails: 0, whatsapp: 0, replies: 0 };
+  const s = await googleState();
+  const feats = googleFeatures(s);
+  const all = await recentAppointments();
+  const today = schedule.todayInClinic(now);
+  const pendingOut = (a) => (a.outbox || []).some((o) => o.status === 'pending');
+  const calendarDue = (a) => feats.calendar && a.time && a.scheduleId && a.date >= today && (!booking.RELEASED.has(a.status) || (a.calendar && a.calendar.eventId && !a.calendar.removed));
+  if (!all.some((a) => pendingOut(a) || calendarDue(a))) return out;
+
+  const [{ settings }, contacts] = await Promise.all([bookingContext(), bookingContacts()]);
+  const calendarId = bookingCalendarId(s);
+  let token = null;
+  const getToken = async () => token || (token = await googleToken(s, fetchImpl));
+  const changes = new Map(); // file → [{ id, fn }]
+  const change = (a, fn) => { if (!changes.has(a.file)) changes.set(a.file, []); changes.get(a.file).push({ id: a.id, fn }); };
+  const backoff = (tries) => new Date(now.getTime() + Math.min(5 * 2 ** tries, 360) * 60000).toISOString();
+  let calendarBlocked = false;
+  let gmailBlocked = false;
+
+  for (const a of all) {
+    // 1. The calendar event follows the booking: added, moved, or removed when cancelled.
+    if (feats.calendar && !calendarBlocked && a.time && a.scheduleId && a.date >= today) {
+      const cal = a.calendar || {};
+      const active = !booking.RELEASED.has(a.status);
+      const doctorEmail = (contacts.doctors[a.doctorId] || {}).email || '';
+      const key = [calendarId, a.date, a.time, a.scheduleId, doctorEmail, settings.slotMinutes].join('|');
+      const waiting = cal.nextTryAt && Date.parse(cal.nextTryAt) > now.getTime();
+      const needs = active ? (!cal.eventId || cal.removed || cal.key !== key) : (cal.eventId && !cal.removed);
+      if (needs && !waiting) {
+        try {
+          const event = gcal.bookingEvent(a, { minutes: settings.slotMinutes, doctorEmail, siteUrl: SITE_URL });
+          let next;
+          if (!active) {
+            await gcal.deleteEvent(await getToken(), cal.calendarId || calendarId, cal.eventId, fetchImpl);
+            next = { removed: true };
+          } else if (cal.eventId && !cal.removed && (cal.calendarId || calendarId) === calendarId) {
+            const e = await gcal.patchEvent(await getToken(), calendarId, cal.eventId, event, fetchImpl);
+            next = { eventId: e.id, link: e.link, key, calendarId, removed: false };
+            if ((cal.key || '').split('|')[4] !== doctorEmail) next.doctorReply = doctorEmail ? 'needsAction' : '';
+          } else {
+            if (cal.eventId && !cal.removed) await gcal.deleteEvent(await getToken(), cal.calendarId, cal.eventId, fetchImpl);
+            const e = await gcal.insertEvent(await getToken(), calendarId, event, fetchImpl);
+            next = { eventId: e.id, link: e.link, key, calendarId, removed: false, doctorReply: doctorEmail ? 'needsAction' : '' };
+          }
+          change(a, (x) => { x.calendar = { ...(x.calendar || {}), ...next, error: '', tries: 0, nextTryAt: '', syncedAt: now.toISOString() }; });
+          out.events += 1;
+        } catch (err) {
+          const tries = (cal.tries || 0) + 1;
+          change(a, (x) => { x.calendar = { ...(x.calendar || {}), error: err.message.slice(0, 300), tries, nextTryAt: backoff(tries) }; });
+          if (err.setup) calendarBlocked = true; // the same problem would stop every other booking too
+        }
+      }
+    }
+
+    // 2. Emails and staff WhatsApp messages waiting in the booking's outbox.
+    for (const item of a.outbox || []) {
+      if (item.status !== 'pending') continue;
+      if (item.nextTryAt && Date.parse(item.nextTryAt) > now.getTime()) continue;
+      const expired = Date.parse(item.at) < now.getTime() - 3 * 86400000 || (a.date && a.date < today);
+      const set = (fields) => change(a, (x) => { const o = (x.outbox || []).find((y) => y.id === item.id); if (o) Object.assign(o, fields); });
+      if (expired) { set({ status: 'skipped', error: item.error || 'Too old to send.' }); continue; }
+      if (item.channel === 'email') {
+        if (!feats.gmail || gmailBlocked) continue;
+        const to = item.to === 'patient' ? a.email : contacts.reception.email;
+        if (!to) { set({ status: 'skipped', error: 'No email address.' }); continue; }
+        try {
+          const m = item.to === 'patient' ? gmail.patientEmail(item.kind, a, whenText(a)) : gmail.staffEmail(item.kind, a, whenText(a), to);
+          const raw = gmail.buildMessage({ ...m, from: s.connection.email || '', fromName: gmail.CLINIC_NAME, replyTo: item.to === 'patient' ? s.connection.email : a.email || undefined });
+          await gmail.send(await getToken(), raw, fetchImpl);
+          set({ status: 'sent', sentAt: now.toISOString(), toAddress: to, error: '' });
+          out.emails += 1;
+        } catch (err) {
+          const tries = (item.tries || 0) + 1;
+          set(tries >= 6 ? { status: 'failed', error: err.message.slice(0, 300), tries } : { error: err.message.slice(0, 300), tries, nextTryAt: backoff(tries) });
+          if (err.setup) gmailBlocked = true;
+        }
+      } else if (item.channel === 'whatsapp') {
+        if (!whatsapp.isConfigured(waConfig)) continue;
+        const to = item.to === 'doctor' ? (contacts.doctors[a.doctorId] || {}).whatsapp : contacts.reception.whatsapp;
+        if (!to) { set({ status: 'skipped', error: 'No WhatsApp number.' }); continue; }
+        try {
+          const values = [a.reference || '', a.name, a.doctorName || 'a doctor', longDate(a.date), a.timeLabel || 'time to agree', a.phone];
+          await whatsapp.sendTemplate(waConfig, { to, kind: 'staff', values, appointmentId: a.id });
+          set({ status: 'sent', sentAt: now.toISOString(), toAddress: to, error: '' });
+          out.whatsapp += 1;
+        } catch (err) {
+          const tries = (item.tries || 0) + 1;
+          set(tries >= 6 ? { status: 'failed', error: err.message.slice(0, 300), tries } : { error: err.message.slice(0, 300), tries, nextTryAt: backoff(tries) });
+        }
+      }
+    }
+  }
+
+  // 3. Whether each doctor accepted the invitation, at most every ten minutes.
+  if (feats.calendar && !calendarBlocked && now.getTime() - lastReplyCheck > 10 * 60000 && all.some((a) => a.calendar && a.calendar.eventId && !a.calendar.removed && a.date >= today)) {
+    lastReplyCheck = now.getTime();
+    try {
+      const end = schedule.addDays(today, settings.daysAhead + 1);
+      const replies = await gcal.doctorReplies(await getToken(), calendarId, `${today}T00:00:00${gcal.clinicOffset(today)}`, `${end}T00:00:00${gcal.clinicOffset(end)}`, fetchImpl);
+      for (const a of all) {
+        const r = replies[a.id];
+        if (r && a.calendar && r !== a.calendar.doctorReply) {
+          change(a, (x) => { x.calendar = { ...(x.calendar || {}), doctorReply: r, doctorReplyAt: now.toISOString() }; });
+          out.replies += 1;
+        }
+      }
+    } catch (err) { console.error('Doctor replies:', err.message); }
+  }
+
+  for (const [file, fns] of changes) {
+    await dataRepo.commit('Google Calendar and email updates', async (repo) => {
+      const data = await repo.readJSON(appointmentsFile(file), { appointments: [] });
+      for (const { id, fn } of fns) { const item = (data.appointments || []).find((x) => x.id === id); if (item) fn(item); }
+      return [{ path: appointmentsFile(file), content: data }];
+    });
+  }
+  return out;
 }
 
 // --- users -------------------------------------------------------------------
@@ -944,11 +1234,15 @@ if (require.main === module) {
     console.log(`Deva admin API on port ${config.port} — content: ${contentRepo.kind}${contentRepo.repo ? ` (${contentRepo.repo})` : ''}, data: ${dataRepo.kind}${dataRepo.repo ? ` (${dataRepo.repo})` : ''}`);
     if (!config.sessionSecret) console.warn('SESSION_SECRET is not set: sign-in is disabled.');
     if (config.production && dataRepo.kind === 'local') console.warn('DATA_REPO/GITHUB_TOKEN not set: appointments and users are stored on the container disk and will be lost on redeploy.');
-    // Sends queued blog posts to Google Business Profile once they are live on the website.
-    const tick = () => processGoogleQueue().catch((err) => console.error('Google queue:', err.message));
+    // Sends queued blog posts to Google Business Profile once they are live on the website, and keeps
+    // bookings in step with Google Calendar and the booking emails.
+    const tick = () => {
+      processGoogleQueue().catch((err) => console.error('Google queue:', err.message));
+      syncBookings().catch((err) => console.error('Booking sync:', err.message));
+    };
     setTimeout(tick, 30000).unref();
     setInterval(tick, 2 * 60000).unref();
   });
 }
 
-module.exports = { server, config, processGoogleQueue };
+module.exports = { server, config, processGoogleQueue, syncBookings };

@@ -953,29 +953,44 @@
         h('div', { class: 'grid2' }, field('Google Search Console code', input(s.seo, 'googleVerification'), 'From Search Console → Add property → HTML tag: the content="…" value only.'), field('Bing Webmaster code', input(s.seo, 'bingVerification'), 'From Bing Webmaster Tools → HTML meta tag: the content value.')),
         field('Google Analytics ID', input(s, 'analyticsId'), 'e.g. G-XXXXXXX. The current UA- ID is from Universal Analytics, which Google retired in 2024.')),
       state.session.user.permissions.includes('settings') ? googlePanel(params) : null,
+      state.session.user.permissions.includes('settings') ? contactsPanel() : null,
       h('p', {}, h('button', { type: 'button', class: 'button-primary', onclick: (e) => guard(async () => { await save('settings', s, 'Update settings'); route(); }, e.currentTarget) }, 'Save Changes'))));
   }
 
   // Connects the clinic's Google Business Profile, so published blog posts appear there too.
   function googlePanel(params) {
     const body = h('div', {}, 'Loading…');
-    const messages = { connected: ['Google Business Profile connected.', false], cancelled: ['Connecting to Google was cancelled.', true], expired: ['The Google sign-in took too long. Please try again.', true],
-      denied: ['Only an administrator can connect Google Business Profile.', true], failed: ['Google sign-in failed. Please try again.', true],
+    const messages = { connected: ['Google connected.', false], cancelled: ['Connecting to Google was cancelled.', true], expired: ['The Google sign-in took too long. Please try again.', true],
+      denied: ['Only an administrator can connect Google.', true], failed: ['Google sign-in failed. Please try again.', true],
       norefresh: ['Google did not give lasting access. Remove “Deva” from your Google account’s third-party access (myaccount.google.com/permissions) and connect again.', true] };
     const msg = params && messages[params.get('google')];
     if (msg) setTimeout(() => toast(...msg), 0);
     const draw = async (withLocations) => {
       const g = await api('GET', `/api/google/status${withLocations ? '?locations=1' : ''}`);
-      const connect = h('button', { type: 'button', class: 'button-primary', onclick: (e) => guard(async () => { location.href = (await api('GET', '/api/google/connect')).url; }, e.currentTarget) }, g.connected ? 'Reconnect' : 'Connect Google Business Profile');
+      const connect = h('button', { type: 'button', class: 'button-primary', onclick: (e) => guard(async () => { location.href = (await api('GET', '/api/google/connect')).url; }, e.currentTarget) }, g.connected ? 'Reconnect' : 'Connect Google');
       if (!g.appConfigured) {
         body.replaceChildren(h('p', {}, 'Not set up yet. Create the Google Cloud credentials and add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in DigitalOcean (see README-GOOGLE-BUSINESS.md).'),
           h('p', { class: 'help' }, `Authorized redirect URI to enter in Google Cloud: ${g.redirectUri}`));
         return;
       }
-      if (!g.connected) { body.replaceChildren(h('p', {}, 'Sign in with the Google account that manages the clinic’s Business Profile.'), connect); return; }
+      if (!g.connected) { body.replaceChildren(h('p', {}, 'Sign in with the clinic’s Google account (the one that manages the Business Profile, e.g. devamedicalcenter@gmail.com).'), connect); return; }
+      const feat = (on, label) => h('li', {}, icon(on ? 'fas fa-check' : 'fas fa-times'), ` ${label}`);
+      const missing = !g.features.calendar || !g.features.gmail;
+      const calBox = h('div', {});
+      const drawCal = () => calBox.replaceChildren(h('p', {}, h('strong', {}, 'Bookings calendar: '), g.calendar.name, ' ',
+        h('button', { type: 'button', class: 'button button-small', onclick: (e) => guard(async () => {
+          const r = await api('GET', '/api/google/calendars');
+          calBox.replaceChildren(field('Bookings calendar', h('select', { onchange: (ev) => guard(async () => { await api('PUT', '/api/google/calendar', { id: ev.target.value }); toast('Bookings calendar saved.'); draw(false); }) },
+            r.calendars.map((c) => h('option', { value: c.id, selected: (c.primary ? 'primary' : c.id) === r.current || c.id === r.current }, c.primary ? `${c.name} (main calendar)` : c.name))),
+            'Bookings are added here, with the doctor invited. Upcoming bookings move here too when you change it.'));
+        }, e.currentTarget) }, 'Change')));
+      if (g.features.calendar) drawCal();
       const sentList = Object.entries(g.sent).sort((a, b) => b[1].at.localeCompare(a[1].at)).slice(0, 5);
       body.replaceChildren(
-        h('p', {}, icon('fab fa-google'), ` Connected by ${g.connectedBy} on ${fmtDate(g.connectedAt.slice(0, 10))}.`),
+        h('p', {}, icon('fab fa-google'), ` ${g.email ? `${g.email}, connected` : 'Connected'} by ${g.connectedBy} on ${fmtDate(g.connectedAt.slice(0, 10))}.`),
+        h('ul', { class: 'plain-list', style: 'margin:0 0 10px;padding-left:0;list-style:none' }, feat(g.features.business, 'Blog posts to Business Profile'), feat(g.features.calendar, 'Bookings in Google Calendar'), feat(g.features.gmail, 'Booking emails from Gmail')),
+        missing ? h('div', { class: 'notice warn' }, h('p', {}, 'Click Reconnect and allow every permission Google asks for, so bookings go into Google Calendar and booking emails are sent.')) : null,
+        calBox,
         g.target ? h('p', {}, h('strong', {}, 'Posting to: '), g.target.title, g.target.address ? ` — ${g.target.address}` : '')
           : h('div', { class: 'notice warn' }, h('p', {}, 'Choose which Business Profile location to post to.')),
         g.locations ? field('Location', h('select', { onchange: (e) => guard(async () => { if (!e.target.value) return; await api('PUT', '/api/google/target', { location: e.target.value }); toast('Location saved.'); draw(false); }) },
@@ -985,10 +1000,43 @@
         g.queue.length ? h('p', {}, h('strong', {}, `Waiting to post (${g.queue.length}): `), g.queue.map((q) => q.lastError ? `post ${q.postId} — ${q.lastError}` : `post ${q.postId}`).join('; ')) : null,
         Object.keys(g.failed).length ? h('p', {}, h('strong', {}, 'Could not post: '), Object.entries(g.failed).map(([id, f]) => `post ${id} — ${f.error}`).join('; ')) : null,
         sentList.length ? h('div', {}, h('strong', {}, 'Recently posted:'), h('ul', { style: 'margin:4px 0 8px;padding-left:18px' }, sentList.map(([, x]) => h('li', {}, x.title || 'Post', ` — ${fmtDate(x.at.slice(0, 10))} `, x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener' }, 'View') : null)))) : null,
-        h('p', {}, connect, ' ', h('button', { type: 'button', class: 'button', onclick: (e) => guard(async () => { if (!confirm('Disconnect Google Business Profile? New posts will no longer be posted there.')) return; await api('POST', '/api/google/disconnect'); draw(false); }, e.currentTarget) }, 'Disconnect')));
+        h('p', {}, connect, ' ', h('button', { type: 'button', class: 'button', onclick: (e) => guard(async () => { if (!confirm('Disconnect Google? Blog posts, calendar events and booking emails will stop until you connect again.')) return; await api('POST', '/api/google/disconnect'); draw(false); }, e.currentTarget) }, 'Disconnect')));
     };
     draw(false).catch((e) => body.replaceChildren(h('p', {}, e.message)));
-    return postbox('Google Business Profile', h('p', { class: 'help' }, 'New blog posts are also posted on the clinic’s Google Business Profile, with the photo, title, excerpt and a “Learn more” link.'), body);
+    return postbox('Google', h('p', { class: 'help' }, 'One Google sign-in for three things: new blog posts go to the Business Profile; each website booking goes into Google Calendar with the doctor invited; and booking emails are sent from the clinic’s Gmail.'), body);
+  }
+
+  // Who hears about new bookings, and where each doctor's own calendar is. Kept private (data repo).
+  function contactsPanel() {
+    const body = h('div', {}, 'Loading…');
+    const draw = async (check) => {
+      const r = await api('GET', `/api/booking-contacts${check ? '?check=1' : ''}`);
+      const data = { reception: { ...r.reception }, doctors: Object.fromEntries(r.doctors.map((d) => [d.doctorId, { email: d.email, whatsapp: d.whatsapp }])) };
+      const box = (obj, key, attrs) => h('input', { type: attrs.type || 'text', value: obj[key] || '', placeholder: attrs.placeholder || '', 'aria-label': attrs.label, oninput: (e) => { obj[key] = e.target.value.trim(); } });
+      const busyLabel = (email) => {
+        if (!email || !r.busyCheck) return '';
+        const v = r.busyCheck[email];
+        return v === 'ok' ? 'Busy times visible' : v === 'notFound' ? 'Not shared yet' : v ? `Error: ${v}` : '';
+      };
+      body.replaceChildren(
+        h('h3', { class: 'appt-h' }, 'Reception'),
+        h('div', { class: 'grid2' }, field('Email', box(data.reception, 'email', { type: 'email', label: 'Reception email', placeholder: 'reception@…' }), 'Gets an email for every new booking and every cancellation.'),
+          field('WhatsApp', box(data.reception, 'whatsapp', { type: 'tel', label: 'Reception WhatsApp', placeholder: '0788 …' }), r.whatsapp ? 'Gets a WhatsApp message for every new booking.' : 'Used once WhatsApp Business is connected.')),
+        h('h3', { class: 'appt-h' }, 'Doctors'),
+        h('p', { class: 'help' }, 'The email is the doctor’s Google account: bookings are sent there as calendar invitations, and the website hides the hours the doctor is busy in their own Google Calendar. For that, each doctor shares their calendar with the clinic account (Google Calendar → Settings → Share with specific people → “See only free/busy”).'),
+        h('div', { class: 'table-wrap' }, h('table', { class: 'list-table' },
+          h('thead', {}, h('tr', {}, h('th', {}, 'Doctor'), h('th', {}, 'Google email'), h('th', {}, 'WhatsApp'), r.busyCheck ? h('th', {}, 'Calendar') : null)),
+          h('tbody', {}, r.doctors.map((d) => h('tr', {},
+            h('td', {}, d.name, d.speciality ? h('div', { class: 'help' }, d.speciality) : null),
+            h('td', {}, box(data.doctors[d.doctorId], 'email', { type: 'email', label: `${d.name} email` })),
+            h('td', {}, box(data.doctors[d.doctorId], 'whatsapp', { type: 'tel', label: `${d.name} WhatsApp` })),
+            r.busyCheck ? h('td', {}, busyLabel(d.email)) : null))))),
+        r.busyCheckError ? h('div', { class: 'notice warn' }, h('p', {}, r.busyCheckError)) : null,
+        h('p', {}, h('button', { type: 'button', class: 'button-primary', onclick: (e) => guard(async () => { await api('PUT', '/api/booking-contacts', data); toast('Contacts saved.'); draw(r.features.calendar); }, e.currentTarget) }, 'Save contacts'), ' ',
+          r.features.calendar ? h('button', { type: 'button', class: 'button', onclick: (e) => guard(() => draw(true), e.currentTarget) }, 'Check calendar sharing') : null));
+    };
+    draw(false).catch((e) => body.replaceChildren(h('p', {}, e.message)));
+    return postbox('Booking notifications', body);
   }
 
   // ------------------------------------------------------------------ media
@@ -1034,6 +1082,15 @@
   const waIcon = (a) => { const s = waState(a); return s.key ? h('span', { class: 'wa-tick', title: s.label }, icon(WA_TICKS[s.key][0]), h('span', { class: 'sr-only' }, s.label)) : h('span', { class: 'help', title: s.label }, '—'); };
   const whenLabel = (a, todayIso) => (a.date ? `${a.date === todayIso ? 'Today' : fmtDate(a.date)}${a.time ? ` · ${fmtTime(a.time)}` : ''}` : 'No date yet');
   const isReleased = (a) => a.status === 'cancelled' || a.status === 'no-show';
+  const DOCTOR_REPLY = { accepted: 'doctor accepted', declined: 'doctor declined', tentative: 'doctor said maybe', needsAction: 'doctor has not replied yet' };
+  const calendarLabel = (a) => {
+    const c = a.calendar;
+    if (c.error) return `Not added yet: ${c.error}${c.nextTryAt ? ` (trying again ${fmtDateTime(c.nextTryAt)})` : ''}`;
+    if (c.removed) return 'Removed from the calendar (cancelled).';
+    return [c.link ? h('a', { href: c.link, target: '_blank', rel: 'noopener' }, 'In Google Calendar') : 'In Google Calendar', c.doctorReply ? ` · ${DOCTOR_REPLY[c.doctorReply] || c.doctorReply}` : ''];
+  };
+  const OUT_WHAT = { 'patient:booked': 'Booking details to patient', 'patient:confirmed': 'Confirmation to patient', 'patient:moved': 'New time to patient', 'reception:new': 'New booking to reception', 'reception:cancelled': 'Cancellation to reception', 'doctor:new': 'New booking to doctor' };
+  const outboxLabel = (o) => `${o.channel === 'whatsapp' ? 'WhatsApp: ' : ''}${OUT_WHAT[`${o.to}:${o.kind}`] || `${o.kind} to ${o.to}`}: ${o.status === 'sent' ? `sent ${fmtDateTime(o.sentAt)}` : o.status === 'pending' ? (o.error ? `waiting (${o.error})` : 'waiting') : `${o.status}${o.error ? ` (${o.error})` : ''}`}`;
   const needsAction = (a) => a.status === 'new' || a.status === 'reschedule' || a.unread;
 
   async function viewAppointments(params) {
@@ -1120,7 +1177,9 @@
               h('dt', {}, 'Email'), h('dd', {}, a.email || '—'),
               h('dt', {}, 'Reason'), h('dd', { style: 'white-space:pre-wrap' }, a.message || '—'),
               h('dt', {}, 'Booked'), h('dd', {}, `${fmtDateTime(a.createdAt)} via ${a.source === 'booking-page' ? 'online booking' : (a.page || 'website form')}`),
-              a.patientConfirmedAt ? [h('dt', {}, 'Patient confirmed'), h('dd', {}, fmtDateTime(a.patientConfirmedAt))] : null),
+              a.patientConfirmedAt ? [h('dt', {}, 'Patient confirmed'), h('dd', {}, fmtDateTime(a.patientConfirmedAt))] : null,
+              a.calendar ? [h('dt', {}, 'Google Calendar'), h('dd', {}, calendarLabel(a))] : null,
+              (a.outbox || []).length ? [h('dt', {}, 'Emails'), h('dd', {}, h('ul', { style: 'margin:0;padding-left:16px' }, a.outbox.map((o) => h('li', {}, outboxLabel(o)))))] : null),
             h('h3', { class: 'appt-h' }, 'Actions'),
             h('div', { class: 'appt-actions' },
               h('button', { type: 'button', class: 'button-primary', onclick: () => act(a, { status: 'confirmed', notify: 'confirmed', markRead: true }) }, icon('fas fa-check'), ' Confirm & message patient'),

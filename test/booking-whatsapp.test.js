@@ -87,7 +87,7 @@ test('availability lists free slots and a booking takes one', async () => {
   assert.deepEqual(d.slots, ['09:00', '09:30', '10:00']);
   assert.ok(avail.days.filter((x) => x.slots.length).every((x) => sched.dayKeyOf(x.date) === 'wed'));
 
-  const res = await post('/api/appointments', { scheduleId: ROW.id, date: day, time: '09:30', name: 'Aline Mukamana', phone: '0788 123 456', whatsappOk: true });
+  const res = await post('/api/appointments', { scheduleId: ROW.id, date: day, time: '09:30', name: 'Aline Mukamana', phone: '0788 123 456', email: 'aline@example.com', whatsappOk: true });
   const out = await res.json();
   assert.equal(res.status, 201, JSON.stringify(out));
   assert.match(out.reference, /^DV-[2-9A-Z]{5}$/);
@@ -110,9 +110,9 @@ test('availability lists free slots and a booking takes one', async () => {
 
   const again = await (await realFetch(`${base}/api/availability?scheduleId=${ROW.id}`)).json();
   assert.deepEqual(again.days.find((x) => x.date === day).slots, ['09:00', '10:00']);
-  const clash = await post('/api/appointments', { scheduleId: ROW.id, date: day, time: '09:30', name: 'Someone Else', phone: '0788 999 999' });
+  const clash = await post('/api/appointments', { scheduleId: ROW.id, date: day, time: '09:30', name: 'Someone Else', phone: '0788 999 999', email: 'else@example.com' });
   assert.equal(clash.status, 409);
-  const outside = await post('/api/appointments', { scheduleId: ROW.id, date: day, time: '12:00', name: 'Someone Else', phone: '0788 999 999' });
+  const outside = await post('/api/appointments', { scheduleId: ROW.id, date: day, time: '12:00', name: 'Someone Else', phone: '0788 999 999', email: 'else@example.com' });
   assert.equal(outside.status, 400);
 });
 
