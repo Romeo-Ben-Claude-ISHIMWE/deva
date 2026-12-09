@@ -18,8 +18,8 @@
     '.deva-live .today{box-shadow:inset 0 3px 0 #2da658}' +
     '.deva-pill{display:inline-block;border-radius:12px;padding:1px 10px;font-size:13px;font-weight:600;white-space:nowrap}' +
     '.deva-pill.off{background:#fcf0f1;color:#a12a2a}.deva-pill.special{background:#fff4d6;color:#7a5600}' +
-    '.deva-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;margin-bottom:12px}' +
-    '.deva-day{border:1px solid #dfe5ec;border-radius:6px;padding:8px 10px;background:#fff;font-size:14px;line-height:1.35}' +
+    '.deva-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:12px}' +
+    '.deva-day{border:1px solid #dfe5ec;border-radius:10px;padding:10px;background:#fff;font-size:14px;line-height:1.35;text-align:center}.deva-day .deva-chip{margin:4px auto 0}.deva-day .deva-off{display:block;margin-top:4px}' +
     '.deva-day strong{display:block;color:#065cb6}.deva-day.closed{background:#f6f7f8;color:#8a9099}.deva-day.today{border-color:#2da658;box-shadow:0 0 0 1px #2da658}' +
     '.deva-day small{display:block;margin-top:2px}' +
     '.deva-wa-ok{display:flex;gap:8px;align-items:center;font-weight:400;cursor:pointer}.deva-wa-ok input{width:18px;height:18px}' +
@@ -27,6 +27,31 @@
     '.deva-faq-item summary{cursor:pointer;padding:16px 18px;font-weight:700;font-size:18px;color:#1b2a38;list-style:none;display:flex;justify-content:space-between;gap:12px}' +
     '.deva-faq-item summary::-webkit-details-marker{display:none}.deva-faq-item summary::after{content:"+";color:#2da658;font-size:22px;line-height:1}' +
     '.deva-faq-item[open] summary::after{content:"\\2212"}.deva-faq-item p{padding:0 18px 16px;margin:0;font-size:17px;color:#4a5866}' +
+    '.deva-sched{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;min-width:860px;background:#fff;border:1px solid #e3e9ef;border-radius:12px;overflow:hidden;font-size:14px}' +
+    '.deva-sched th,.deva-sched td{padding:9px 4px;border-bottom:1px solid #eef2f5;vertical-align:middle;text-align:center}' +
+    '.deva-sched tr:last-child td{border-bottom:0}' +
+    '.deva-sched thead th{background:#2da658;color:#fff;font-weight:600;border-bottom:0}' +
+    '.deva-sched thead th small{display:block;font-size:12px;font-weight:500;opacity:.85;text-transform:uppercase;letter-spacing:.04em}' +
+    '.deva-sched thead th b{display:block;font-size:17px}' +
+    '.deva-sched thead th.today{background:#1f8a45}' +
+    '.deva-sched thead th.today small{opacity:1}' +
+    '.deva-sched col.doc{width:210px}' +
+    '.deva-sched th:first-child,.deva-sched td:first-child{text-align:left;position:sticky;left:0;z-index:1;background:#fff;padding-left:16px;box-shadow:1px 0 0 #eef2f5}' +
+    '.deva-sched thead th:first-child{background:#2da658;z-index:2}' +
+    '.deva-sched td:first-child strong{display:block;color:#1b2a38;font-size:15px;line-height:1.25;overflow-wrap:anywhere}' +
+    '.deva-sched td:first-child span{display:block;color:#6b7785;font-size:13px;line-height:1.3;margin-top:2px}' +
+    '.deva-sched tbody tr:hover td{background:#f7fbf8}' +
+    '.deva-sched td.today{background:#f3fbf6}' +
+    '.deva-chip{display:table;margin:3px auto;padding:3px 7px;border-radius:7px;background:#e9f7ef;color:#1d7a40;font-weight:600;font-size:12.5px;line-height:1.35;white-space:nowrap;letter-spacing:-.01em}' +
+    '.deva-chip.special{background:#fff4d6;color:#7a5600}' +
+    '.deva-chip.full{background:#fdecee;color:#b42335}' +
+    '.deva-chip.leave{background:#f1f2f4;color:#6b7785}' +
+    '.deva-chip.past{background:#f1f2f4;color:#9aa3ad;font-weight:500}' +
+    '.deva-off{color:#b8c0c8}' +
+    '.deva-legend{display:flex;flex-wrap:wrap;gap:14px;margin:10px 0 0;font-size:13px;color:#6b7785}' +
+    '.deva-legend span{display:inline-flex;align-items:center;gap:6px}.deva-legend i{width:14px;height:14px;border-radius:4px;display:inline-block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}' +
+    '@media (max-width:600px){.deva-sched{min-width:960px}.deva-sched col.doc{width:132px}.deva-sched th:first-child,.deva-sched td:first-child{padding-left:10px}.deva-sched td:first-child strong{font-size:13.5px}.deva-sched td:first-child span{font-size:12px}}' +
+    '.deva-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px}' +
     '.deva-live-badge{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:#4a5866;margin:0 0 10px}' +
     '.deva-live-badge i{width:9px;height:9px;border-radius:50%;background:#2da658;box-shadow:0 0 0 0 rgba(45,166,88,.6);animation:devaPulse 2s infinite}' +
     '@keyframes devaPulse{0%{box-shadow:0 0 0 0 rgba(45,166,88,.6)}70%{box-shadow:0 0 0 8px rgba(45,166,88,0)}100%{box-shadow:0 0 0 0 rgba(45,166,88,0)}}' +
@@ -55,6 +80,36 @@
     var h = +hhmm.slice(0, 2), m = hhmm.slice(3);
     return (h % 12 || 12) + ':' + m + ' ' + (h >= 12 ? 'PM' : 'AM');
   }
+  // "8:30–10 AM", "11:45 AM–12:30 PM", "9 AM–6 PM".
+  function short(hhmm) { var h = +hhmm.slice(0, 2), m = hhmm.slice(3); return (h % 12 || 12) + (m === '00' ? '' : ':' + m); }
+  function range12(s) {
+    var a = +s.start.slice(0, 2) >= 12 ? 'PM' : 'AM', b = +s.end.slice(0, 2) >= 12 ? 'PM' : 'AM';
+    return a === b ? short(s.start) + '–' + short(s.end) + ' ' + b : short(s.start) + ' ' + a + '–' + short(s.end) + ' ' + b;
+  }
+  function nowMinutes(tz) {
+    try {
+      var p = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+      var g = function (t) { return +(p.filter(function (x) { return x.type === t; })[0] || {}).value; };
+      return g('hour') * 60 + g('minute');
+    } catch (e) { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+  }
+  function mins(hhmm) { return +hhmm.slice(0, 2) * 60 + +hhmm.slice(3); }
+  // The cell content for one doctor on one day, as chips.
+  function chips(data, row, iso, today) {
+    var a = on(data, row, iso);
+    var frag = document.createDocumentFragment();
+    if (a.ex && a.ex.kind === 'off') { frag.appendChild(el('span', 'deva-chip ' + (a.ex.live ? 'full' : 'leave'), a.ex.live ? 'Fully booked' : (a.ex.note || 'Not available'))); return frag; }
+    if (!a.slots.length) { frag.appendChild(el('span', 'deva-off', '—')); return frag; }
+    var slots = a.slots;
+    if (iso === today) {
+      var now = nowMinutes(data.timeZone);
+      slots = slots.filter(function (s) { return mins(s.end) > now; });
+      if (!slots.length) { frag.appendChild(el('span', 'deva-chip past', 'Done for today')); return frag; }
+    }
+    slots.forEach(function (s) { frag.appendChild(el('span', 'deva-chip' + (a.ex && !a.ex.live ? ' special' : ''), range12(s))); });
+    if (a.ex && !a.ex.live && a.ex.note) frag.appendChild(el('small', 'deva-pill special', a.ex.note));
+    return frag;
+  }
   function slotsText(slots) {
     return slots.map(function (s) { return time(s.start) + ' – ' + time(s.end); }).join(', ');
   }
@@ -79,14 +134,6 @@
     if (cls) e.className = cls;
     if (text !== undefined) e.textContent = text;
     return e;
-  }
-  function cell(data, row, iso) {
-    var a = on(data, row, iso);
-    var td = el('td');
-    if (a.ex && a.ex.kind === 'off') td.appendChild(el('span', 'deva-pill off', a.ex.note || 'Not available'));
-    else if (a.ex) { td.appendChild(document.createTextNode(slotsText(a.slots) + ' ')); td.appendChild(el('span', 'deva-pill ' + (a.ex.live ? 'live' : 'special'), a.ex.note || 'Special hours')); }
-    else td.textContent = a.slots.length ? slotsText(a.slots) : '-';
-    return td;
   }
 
   // Home page: tabs for "Next 7 days" and "Usual hours", and a notice list of leave.
@@ -116,14 +163,19 @@
       live.appendChild(list);
     }
 
-    var wrap = el('div', 'table-responsive');
-    var table = el('table', 'table table-striped text-nowrap table-bordered align-middle deva-live');
-    var head = el('thead', 'table-dark');
+    var wrap = el('div', 'deva-scroll');
+    var table = el('table', 'deva-sched');
+    var cols = el('colgroup');
+    cols.appendChild(el('col', 'doc'));
+    days.forEach(function () { cols.appendChild(el('col')); });
+    table.appendChild(cols);
+    var head = el('thead');
     var hr = el('tr');
     hr.appendChild(el('th', '', 'Doctor'));
     days.forEach(function (iso) {
-      var th = el('th', iso === today ? 'today' : '', iso === today ? 'Today' : label(iso, { weekday: 'short' }));
-      th.appendChild(el('div', '', label(iso, { day: 'numeric', month: 'short' })));
+      var th = el('th', iso === today ? 'today' : '');
+      th.appendChild(el('small', '', iso === today ? 'Today' : label(iso, { weekday: 'short' })));
+      th.appendChild(el('b', '', label(iso, { day: 'numeric', month: 'short' })));
       hr.appendChild(th);
     });
     head.appendChild(hr);
@@ -133,14 +185,20 @@
       var tr = el('tr');
       var name = el('td');
       name.appendChild(el('strong', '', row.doctor));
-      name.appendChild(el('div', '', row.speciality));
+      if (row.speciality) name.appendChild(el('span', '', row.speciality));
       tr.appendChild(name);
-      days.forEach(function (iso) { var td = cell(data, row, iso); if (iso === today) td.className = 'today'; tr.appendChild(td); });
+      days.forEach(function (iso) { var td = el('td', iso === today ? 'today' : ''); td.appendChild(chips(data, row, iso, today)); tr.appendChild(td); });
       body.appendChild(tr);
     });
     table.appendChild(body);
     wrap.appendChild(table);
     live.appendChild(wrap);
+    var legend = el('div', 'deva-legend');
+    [['#e9f7ef', data.liveAt ? 'Free to book' : 'Working hours'], ['#fdecee', 'Fully booked'], ['#f1f2f4', 'Not available']].forEach(function (x) {
+      if (x[1] === 'Fully booked' && !data.liveAt) return;
+      var sp = el('span'); var i = el('i'); i.style.background = x[0]; sp.appendChild(i); sp.appendChild(document.createTextNode(x[1])); legend.appendChild(sp);
+    });
+    live.appendChild(legend);
     if (box.querySelector('.deva-tabs')) return;
 
     var tabs = el('div', 'deva-tabs');
@@ -170,18 +228,10 @@
     var grid = el('div', 'deva-days');
     for (var i = 0; i < 14; i++) {
       var iso = addDays(today, i);
-      var parts = [];
-      var open = false;
-      var note = '';
-      data.rows.forEach(function (row) {
-        var a = on(data, row, iso);
-        if (a.slots.length) { open = true; parts.push(slotsText(a.slots)); }
-        if (a.ex) note = a.ex.note || (a.ex.kind === 'off' ? 'Not available' : 'Special hours');
-      });
+      var open = data.rows.some(function (row) { return on(data, row, iso).slots.length; });
       var card = el('div', 'deva-day' + (open ? '' : ' closed') + (iso === today ? ' today' : ''));
       card.appendChild(el('strong', '', (i === 0 ? 'Today, ' : '') + label(iso, { weekday: 'short', day: 'numeric', month: 'short' })));
-      card.appendChild(document.createTextNode(open ? parts.join(', ') : 'Not available'));
-      if (note) card.appendChild(el('small', 'deva-pill ' + (open ? 'special' : 'off'), note));
+      data.rows.forEach(function (row) { card.appendChild(chips(data, row, iso, today)); });
       grid.appendChild(card);
     }
     live.appendChild(grid);
