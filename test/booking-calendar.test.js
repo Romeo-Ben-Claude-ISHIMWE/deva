@@ -1,0 +1,220 @@
+'use strict';
+// Website bookings in Google Calendar (doctor invited), busy times from the doctor's own calendar,
+// and booking emails through Gmail. Google is replaced by a fake that records every call.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const repoRoot = path.resolve(__dirname, '..');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'deva-cal-'));
+const contentDir = path.join(tmp, 'site');
+const dataDir = path.join(tmp, 'data');
+fs.mkdirSync(path.join(contentDir, 'content'), { recursive: true });
+for (const f of fs.readdirSync(path.join(repoRoot, 'content'))) fs.copyFileSync(path.join(repoRoot, 'content', f), path.join(contentDir, 'content', f));
+const sched = require('../cms/schedule');
+const today = sched.todayInClinic();
+let day = sched.addDays(today, 3);
+while (sched.dayKeyOf(day) !== 'wed') day = sched.addDays(day, 1);
+{
+  const file = path.join(contentDir, 'content', 'doctors.json');
+  const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+  d.schedule.forEach((r) => { r.week = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] }; });
+  d.schedule[0].week.wed = [{ start: '13:00', end: '16:00' }]; // 13:00 … 15:30
+  d.exceptions = [];
+  fs.writeFileSync(file, JSON.stringify(d, null, 2));
+  const sf = path.join(contentDir, 'content', 'settings.json');
+  const s = JSON.parse(fs.readFileSync(sf, 'utf8'));
+  s.booking = { enabled: true, slotMinutes: 30, daysAhead: 30, perSlot: 1, leadMinutes: 60, countryCode: '250' };
+  fs.writeFileSync(sf, JSON.stringify(s, null, 2));
+}
+const ROW = JSON.parse(fs.readFileSync(path.join(contentDir, 'content', 'doctors.json'), 'utf8')).schedule[0];
+const DOCTOR = 'doctor@example.com';
+const RECEPTION = 'reception@example.com';
+const CLINIC = 'devamedicalcenter@gmail.com';
+
+// ---------------------------------------------------------------- fake Google
+const calls = [];
+const events = new Map(); // id → event
+const fake = { busy: [], reply: 'needsAction' };
+const realFetch = global.fetch;
+const reply = (status, body) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const idToken = `x.${Buffer.from(JSON.stringify({ email: CLINIC })).toString('base64url')}.y`;
+global.fetch = async (input, init = {}) => {
+  const url = String(input);
+  if (url.startsWith('http://127.0.0.1')) return realFetch(input, init);
+  const method = init.method || 'GET';
+  const body = init.body && typeof init.body === 'string' && init.body.startsWith('{') ? JSON.parse(init.body) : init.body;
+  calls.push({ url, method, body });
+  if (url === 'https://oauth2.googleapis.com/token') {
+    const p = new URLSearchParams(init.body);
+    if (p.get('grant_type') === 'authorization_code') return reply(200, { access_token: 'at-1', refresh_token: 'rt-secret', id_token: idToken, scope: 'openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/business.manage https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/gmail.send' });
+    return reply(200, { access_token: 'at-2' });
+  }
+  if (url.startsWith('https://mybusinessaccountmanagement.googleapis.com/')) return reply(429, { error: { message: 'Quota exceeded' } });
+  if (url.startsWith('https://www.googleapis.com/calendar/v3/users/me/calendarList')) return reply(200, { items: [{ id: CLINIC, summary: CLINIC, primary: true }, { id: 'bookings@group.calendar.google.com', summary: 'Deva bookings' }] });
+  if (url === 'https://www.googleapis.com/calendar/v3/freeBusy') {
+    return reply(200, { calendars: Object.fromEntries(body.items.map((i) => [i.id, i.id === DOCTOR ? { busy: fake.busy } : { errors: [{ reason: 'notFound' }] }])) });
+  }
+  const ev = url.match(/^https:\/\/www\.googleapis\.com\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^?]+))?/);
+  if (ev) {
+    if (method === 'POST') { const id = `ev${events.size + 1}`; events.set(id, { ...body, id }); return reply(200, { id, htmlLink: `https://calendar.google.com/event?eid=${id}` }); }
+    if (method === 'PATCH') { events.set(ev[2], { ...events.get(ev[2]), ...body }); return reply(200, { id: ev[2], htmlLink: `https://calendar.google.com/event?eid=${ev[2]}` }); }
+    if (method === 'DELETE') { events.delete(ev[2]); return reply(204); }
+    return reply(200, { items: [...events.values()].map((e) => ({ ...e, attendees: (e.attendees || []).map((a) => ({ ...a, responseStatus: fake.reply })) })) });
+  }
+  if (url === 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send') return reply(200, { id: `mail${calls.length}` });
+  return reply(404, {});
+};
+
+const ownerPassword = 'owner-password-123';
+const hash = execFileSync(process.execPath, ['-e', `process.stdout.write(require(${JSON.stringify(path.join(repoRoot, 'lib/auth.js'))}).hashPassword('${ownerPassword}'))`]).toString();
+Object.assign(process.env, {
+  NODE_ENV: 'test', SESSION_SECRET: 'cal-secret-'.repeat(4), ADMIN_USERNAME: 'devamc', ADMIN_PASSWORD_HASH: hash,
+  LOCAL_CONTENT_DIR: contentDir, LOCAL_DATA_DIR: dataDir, GITHUB_TOKEN: '',
+  GOOGLE_CLIENT_ID: 'cid.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'csecret',
+  WHATSAPP_TOKEN: '', WHATSAPP_PHONE_NUMBER_ID: '',
+});
+const { server, syncBookings } = require('../server');
+const gcal = require('../lib/google-calendar');
+
+let base;
+test.before(() => new Promise((r) => server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
+test.after(() => { server.close(); global.fetch = realFetch; fs.rmSync(tmp, { recursive: true, force: true }); });
+
+function client() {
+  let cookie = '';
+  return async (method, url, body) => {
+    const res = await realFetch(base + url, { method, redirect: 'manual', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'deva-admin', ...(cookie ? { Cookie: cookie } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const set = res.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0];
+    return { status: res.status, location: res.headers.get('location'), data: await res.json().catch(() => null) };
+  };
+}
+const slotsOn = async (api) => ((await api('GET', `/api/availability?scheduleId=${ROW.id}`)).data.days.find((d) => d.date === day) || { slots: [] }).slots;
+const mails = () => calls.filter((c) => c.url.endsWith('/messages/send')).map((c) => Buffer.from(c.body.raw, 'base64url').toString('utf8'));
+const decodeSubject = (raw) => { const m = raw.match(/^Subject: (.*)$/m)[1]; const b = m.match(/^=\?UTF-8\?B\?(.*)\?=$/); return b ? Buffer.from(b[1], 'base64').toString('utf8') : m; };
+
+test('slots overlap Google busy times correctly, in Kigali time', () => {
+  const [s, e] = gcal.slotRange('2026-12-16', '14:00', 30);
+  assert.equal(new Date(s).toISOString(), '2026-12-16T12:00:00.000Z');
+  assert.equal(e - s, 30 * 60000);
+  assert.equal(gcal.overlaps([s, e], [[Date.parse('2026-12-16T12:15:00Z'), Date.parse('2026-12-16T13:00:00Z')]]), true);
+  assert.equal(gcal.overlaps([s, e], [[Date.parse('2026-12-16T12:30:00Z'), Date.parse('2026-12-16T13:00:00Z')]]), false);
+});
+
+test('booking → calendar event with doctor invited, emails, busy times hidden, moves and cancels follow', async () => {
+  const api = client();
+  assert.equal((await api('POST', '/api/admin/login', { username: 'devamc', password: ownerPassword })).status, 200);
+
+  // Connect Google with every permission.
+  const { url } = (await api('GET', '/api/google/connect')).data;
+  const scope = new URL(url).searchParams.get('scope');
+  for (const s of ['calendar', 'gmail.send', 'business.manage']) assert.ok(scope.includes(s), s);
+  const st = new URL(url).searchParams.get('state');
+  assert.equal((await api('GET', `/api/google/callback?code=c1&state=${encodeURIComponent(st)}`)).location, '/admin/#/settings?google=connected');
+  let status = (await api('GET', '/api/google/status')).data;
+  assert.deepEqual(status.features, { business: true, calendar: true, gmail: true });
+  assert.equal(status.email, CLINIC);
+
+  // Choose a dedicated bookings calendar.
+  assert.equal((await api('GET', '/api/google/calendars')).data.calendars.length, 2);
+  assert.equal((await api('PUT', '/api/google/calendar', { id: 'bookings@group.calendar.google.com' })).status, 200);
+  assert.equal((await api('GET', '/api/google/status')).data.calendar.name, 'Deva bookings');
+
+  // Contacts: kept private, validated.
+  assert.equal((await api('PUT', '/api/booking-contacts', { reception: { email: 'not-an-email' } })).status, 400);
+  assert.equal((await api('PUT', '/api/booking-contacts', { reception: { email: RECEPTION, whatsapp: '0788 111 222' }, doctors: { [ROW.doctorId]: { email: DOCTOR } } })).status, 200);
+  assert.ok(fs.readFileSync(path.join(dataDir, 'booking-contacts.json'), 'utf8').includes(DOCTOR));
+  const contacts = (await api('GET', '/api/booking-contacts?check=1')).data;
+  assert.equal(contacts.reception.whatsapp, '+250788111222');
+  assert.equal(contacts.busyCheck[DOCTOR], 'ok');
+
+  // The doctor is busy 14:00–15:00 in their own Google Calendar: those slots disappear.
+  fake.busy = [{ start: `${day}T12:00:00Z`, end: `${day}T13:00:00Z` }];
+  assert.deepEqual(await slotsOn(api), ['13:00', '13:30', '15:00', '15:30']);
+  const busySlot = await api('POST', '/api/appointments', { scheduleId: ROW.id, date: day, time: '14:00', name: 'Busy Try', phone: '0788 999 999', email: 'b@example.com' });
+  assert.equal(busySlot.status, 409);
+
+  // Email is required on the booking page.
+  const noEmail = await api('POST', '/api/appointments', { scheduleId: ROW.id, date: day, time: '13:30', name: 'Aline Mukamana', phone: '0788 123 456' });
+  assert.equal(noEmail.status, 400);
+  assert.match(noEmail.data.error, /email/i);
+
+  // A booking at 13:30.
+  const booked = await api('POST', '/api/appointments', { scheduleId: ROW.id, date: day, time: '13:30', name: 'Aline Mukamana', phone: '0788 123 456', email: 'aline@example.com', message: 'Check-up' });
+  assert.equal(booked.status, 201);
+  assert.equal(booked.data.email, true);
+  assert.deepEqual(await slotsOn(api), ['13:00', '15:00', '15:30']); // 13:30 is taken now
+
+  await syncBookings();
+  const [event] = [...events.values()];
+  assert.equal(event.start.dateTime, `${day}T13:30:00+02:00`);
+  assert.equal(event.end.dateTime, `${day}T14:00:00+02:00`);
+  assert.equal(event.start.timeZone, 'Africa/Kigali');
+  assert.deepEqual(event.attendees.map((a) => a.email), [DOCTOR]);
+  assert.match(event.summary, /Aline Mukamana with .* \(DV-/);
+  const insert = calls.find((c) => c.method === 'POST' && /\/events\?/.test(c.url));
+  assert.match(insert.url, /calendars\/bookings%40group\.calendar\.google\.com\/events\?sendUpdates=all/);
+
+  const sentMails = mails();
+  assert.equal(sentMails.length, 2);
+  const toPatient = sentMails.find((m) => /^To: .*aline@example\.com/m.test(m));
+  const toReception = sentMails.find((m) => m.includes(`<${RECEPTION}>`));
+  assert.ok(toPatient && toReception);
+  assert.match(toPatient, new RegExp(`^From: .*<${CLINIC}>`, 'm'));
+  assert.match(decodeSubject(toPatient), /^Your booking was received/);
+  assert.match(decodeSubject(toReception), /^New booking from the website: Aline Mukamana/);
+
+  let appt = (await api('GET', '/api/appointments')).data.appointments.find((a) => a.name === 'Aline Mukamana');
+  assert.equal(appt.calendar.eventId, 'ev1');
+  assert.equal(appt.calendar.doctorReply, 'needsAction');
+  assert.ok(appt.outbox.every((o) => o.status === 'sent'));
+
+  // Running again changes nothing and sends nothing twice.
+  const before = calls.length;
+  await syncBookings();
+  assert.equal(calls.filter((c, i) => i >= before && (c.method !== 'GET' && !c.url.includes('oauth2'))).length, 0);
+
+  // The doctor accepts the invitation in Google Calendar: the dashboard shows it.
+  fake.reply = 'accepted';
+  await syncBookings({ now: new Date(Date.now() + 11 * 60000) });
+  appt = (await api('GET', '/api/appointments')).data.appointments.find((a) => a.id === appt.id);
+  assert.equal(appt.calendar.doctorReply, 'accepted');
+
+  // Staff move it to 15:00: the event moves and the patient gets the new time.
+  assert.equal((await api('PATCH', `/api/appointments/${appt.id}`, { file: appt.file, date: day, time: '15:00' })).status, 200);
+  await syncBookings();
+  assert.equal(events.get('ev1').start.dateTime, `${day}T15:00:00+02:00`);
+  assert.match(decodeSubject(mails().pop()), /^Your appointment has a new time/);
+  assert.deepEqual(await slotsOn(api), ['13:00', '13:30', '15:30']);
+
+  // Cancelled: the event is removed (the doctor is told by Google) and 15:00 is free again.
+  assert.equal((await api('PATCH', `/api/appointments/${appt.id}`, { file: appt.file, status: 'cancelled' })).status, 200);
+  await syncBookings();
+  assert.equal(events.has('ev1'), false);
+  appt = (await api('GET', '/api/appointments')).data.appointments.find((a) => a.id === appt.id);
+  assert.equal(appt.calendar.removed, true);
+  assert.deepEqual(await slotsOn(api), ['13:00', '13:30', '15:00', '15:30']);
+});
+
+test('Google refusing a call keeps the booking and retries later', async () => {
+  const api = client();
+  await api('POST', '/api/admin/login', { username: 'devamc', password: ownerPassword });
+  fake.busy = [];
+  const failing = global.fetch;
+  global.fetch = async (input, init = {}) => (String(input).includes('/events?sendUpdates') && (init.method || 'GET') === 'POST' ? reply(500, { error: { message: 'Backend Error' } }) : failing(input, init));
+  const booked = await api('POST', '/api/appointments', { scheduleId: ROW.id, date: day, time: '13:00', name: 'Jean Uwase', phone: '0788 555 444', email: 'jean@example.com' });
+  assert.equal(booked.status, 201);
+  await syncBookings();
+  let appt = (await api('GET', '/api/appointments')).data.appointments.find((a) => a.name === 'Jean Uwase');
+  assert.match(appt.calendar.error, /Backend Error/);
+  assert.ok(appt.calendar.nextTryAt);
+  global.fetch = failing;
+  await syncBookings({ now: new Date(Date.now() + 15 * 60000) });
+  appt = (await api('GET', '/api/appointments')).data.appointments.find((a) => a.id === appt.id);
+  assert.ok(appt.calendar.eventId);
+  assert.equal(appt.calendar.error, '');
+});

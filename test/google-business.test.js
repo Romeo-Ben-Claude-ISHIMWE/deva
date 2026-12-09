@@ -89,7 +89,7 @@ test('connect, publish, wait for the site, post once; quota errors retry', async
   // Connect: the dashboard gets Google's sign-in address; Google calls back with a code.
   const { url } = (await api('GET', '/api/google/connect')).data;
   const auth = new URL(url);
-  assert.equal(auth.searchParams.get('scope'), 'https://www.googleapis.com/auth/business.manage');
+  assert.ok(auth.searchParams.get('scope').split(' ').includes('https://www.googleapis.com/auth/business.manage'));
   assert.equal(auth.searchParams.get('access_type'), 'offline');
   assert.equal((await api('GET', '/api/google/callback?code=c1&state=forged.sig')).location, '/admin/#/settings?google=expired');
   const cb = await api('GET', `/api/google/callback?code=c1&state=${encodeURIComponent(auth.searchParams.get('state'))}`);

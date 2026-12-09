@@ -178,7 +178,7 @@
       el('div', { class: 'form-group' }, el('label', { for: 'bk-name', text: 'Full name' }), el('input', { id: 'bk-name', name: 'name', class: 'form-control', required: true, maxlength: 120, autocomplete: 'name' })),
       el('div', { class: 'form-group' }, el('label', { for: 'bk-phone', text: 'Mobile number (WhatsApp)' }), el('input', { id: 'bk-phone', name: 'phone', type: 'tel', class: 'form-control', required: true, maxlength: 40, autocomplete: 'tel', placeholder: '0788 123 456' }),
         el('div', { class: 'hint', text: 'Rwandan numbers can start with 07. From abroad, start with + and the country code.' })),
-      el('div', { class: 'form-group' }, el('label', { for: 'bk-email', text: 'Email (optional)' }), el('input', { id: 'bk-email', name: 'email', type: 'email', class: 'form-control', maxlength: 160, autocomplete: 'email' })),
+      el('div', { class: 'form-group' }, el('label', { for: 'bk-email', text: 'Email' }), el('input', { id: 'bk-email', name: 'email', type: 'email', class: 'form-control', required: true, maxlength: 160, autocomplete: 'email' })),
       el('div', { class: 'form-group' }, el('label', { for: 'bk-msg', text: 'Reason for the visit (optional)' }), el('textarea', { id: 'bk-msg', name: 'message', class: 'form-control', rows: 3, maxlength: 2000 })),
       el('div', { class: 'deva-hp', 'aria-hidden': 'true' }, el('label', {}, 'Website ', el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off' }))),
       el('div', { class: 'form-group' }, el('label', { class: 'deva-check' }, el('input', { type: 'checkbox', name: 'whatsappOk', checked: true }), el('span', {}, 'Send me the confirmation and updates on WhatsApp'))),
@@ -198,7 +198,7 @@
     fetch('/api/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'deva-site' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { return { ok: r.ok, status: r.status, b: b }; }); })
       .then(function (r) {
-        if (r.ok) { state.done = { ref: r.b.reference, wa: r.b.whatsapp, phone: body.phone, whatsappOk: body.whatsappOk }; state.step = 5; render(); scrollTop(); return; }
+        if (r.ok) { state.done = { ref: r.b.reference, wa: r.b.whatsapp, phone: body.phone, whatsappOk: body.whatsappOk, email: r.b.email ? body.email : '' }; state.step = 5; render(); scrollTop(); return; }
         if (r.status === 409) {
           // The time was taken meanwhile: reload free times and go back to the time list.
           pickDoctor(state.doctor, state.date);
@@ -225,6 +225,7 @@
       el('p', {}, el('strong', { text: state.doctor.doctor }), ' · ', when),
       el('div', {}, 'Your reference'), el('div', { class: 'deva-ref', text: d.ref }),
       el('div', { class: 'deva-wa' }, el('i', { class: 'fab fa-whatsapp', 'aria-hidden': 'true' }), el('p', { style: 'margin:0', text: waText })),
+      d.email ? el('p', { class: 'deva-muted', style: 'margin-top:10px', text: 'We are also emailing your booking details to ' + d.email + '.' }) : null,
       el('p', { class: 'deva-muted', style: 'margin-top:14px' }, 'Deva Medical Center, KG 9 Ave 519, Nyarutarama, Kigali. Please arrive 15 minutes early. To change your booking, reply on WhatsApp or call ', el('a', { href: 'tel:' + String(data.phone).replace(/[^\d+]/g, '') }, data.phone), '.'),
       el('div', { class: 'btn-wrapper', style: 'margin-top:10px' }, el('a', { class: 'boxed-btn reverse-color', href: '/' }, 'Back to the home page')));
   }
