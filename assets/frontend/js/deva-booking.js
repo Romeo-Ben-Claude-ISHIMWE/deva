@@ -198,7 +198,8 @@
     fetch('/api/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'deva-site' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { return { ok: r.ok, status: r.status, b: b }; }); })
       .then(function (r) {
-        if (r.ok) { state.done = { ref: r.b.reference, wa: r.b.whatsapp, phone: body.phone, whatsappOk: body.whatsappOk, email: r.b.email ? body.email : '' }; state.step = 5; render(); scrollTop(); return; }
+        if (r.ok) { try { if (window.gtag) window.gtag('event', 'generate_lead', { method: 'online_booking', speciality: state.doctor.speciality || '' }); } catch (e) {}
+          state.done = { ref: r.b.reference, wa: r.b.whatsapp, phone: body.phone, whatsappOk: body.whatsappOk, email: r.b.email ? body.email : '' }; state.step = 5; render(); scrollTop(); return; }
         if (r.status === 409) {
           // The time was taken meanwhile: reload free times and go back to the time list.
           pickDoctor(state.doctor, state.date);

@@ -382,3 +382,15 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
+
+/* Analytics: count phone, WhatsApp and email taps (no personal data is sent). */
+(function () {
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a || !window.gtag) return;
+    var h = a.getAttribute('href') || '';
+    var kind = /^tel:/i.test(h) ? 'phone' : /wa\.me|whatsapp/i.test(h) ? 'whatsapp' : /^mailto:/i.test(h) ? 'email' : /g\.page\/r\/.+\/review/.test(h) ? 'review_link' : '';
+    if (!kind) return;
+    try { window.gtag('event', kind === 'review_link' ? 'review_click' : 'contact', { method: kind }); } catch (err) {}
+  }, true);
+})();
