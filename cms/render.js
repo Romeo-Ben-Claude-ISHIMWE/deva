@@ -206,7 +206,7 @@ ${compact ? '' : scheduleData(ctx, ctx.schedule)}
 function doctorCard(ctx, d, homeVariant) {
   const sp = ctx.specialtyById.get(d.specialtyId);
   const catLink = sp ? `<a href="${href(specialtyUrl(sp))}">${homeVariant ? '' : esc(sp.name)}</a>` : '';
-  const card = `<div class="appointment-single-item${homeVariant ? ' lawyyer-home' : ''}"><div class="thumb" style="background-image: url(${href(d.photo)});"><div class="cat">${catLink}</div></div>
+  const card = `<div class="appointment-single-item${homeVariant ? ' lawyyer-home' : ''}"><div class="thumb" style="background-image: url(${href(d.photo)});">${homeVariant ? '' : `<div class="cat">${catLink}</div>`}</div>
 <div class="content"><span class="designation">${esc(d.designation)}</span><a href="${href(doctorUrl(d))}"><h4 class="title">${esc(d.name)}</h4></a>
 <span class="location"><i class="fas fa-map-marker-alt"></i>${esc(d.location)}</span><p>${esc(words(d.shortDescription, 10))}</p>
 <div class="btn-wrapper"><a class="boxed-btn" href="${href(doctorUrl(d))}"${homeVariant ? ' style="color:#2da658"' : ''}>Book Now${homeVariant ? ' <i class="fas fa-long-arrow-alt-right"></i>' : ''}</a></div></div></div>`;
