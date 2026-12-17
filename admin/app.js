@@ -1097,6 +1097,7 @@
   const OUT_WHAT = { 'patient:booked': 'Booking details to patient', 'patient:confirmed': 'Confirmation to patient', 'patient:moved': 'New time to patient', 'reception:new': 'New booking to reception', 'reception:cancelled': 'Cancellation to reception', 'doctor:new': 'New booking to doctor' };
   const outboxLabel = (o) => `${o.channel === 'whatsapp' ? 'WhatsApp: ' : ''}${OUT_WHAT[`${o.to}:${o.kind}`] || `${o.kind} to ${o.to}`}: ${o.status === 'sent' ? `sent ${fmtDateTime(o.sentAt)}` : o.status === 'pending' ? (o.error ? `waiting (${o.error})` : 'waiting') : `${o.status}${o.error ? ` (${o.error})` : ''}`}`;
   const needsAction = (a) => a.status === 'new' || a.status === 'reschedule' || a.unread;
+  const canFinish = (a, todayIso) => !!a.date && a.date <= todayIso && !['completed', 'cancelled', 'no-show'].includes(a.status);
 
   async function viewAppointments(params) {
     const month = params.get('month') || '';
@@ -1105,6 +1106,7 @@
     const views = {
       action: ['Needs action', (a) => needsAction(a)],
       today: ['Today', (a) => a.date === todayIso && !isReleased(a)],
+      finish: ['Visits to close', (a) => canFinish(a, todayIso)],
       upcoming: ['Upcoming', (a) => a.date && a.date >= todayIso && !isReleased(a)],
       all: [month ? 'This month' : 'All recent', () => true],
     };
@@ -1122,6 +1124,11 @@
         { label: 'WhatsApp', render: (a) => waIcon(a) },
         { label: 'Status', render: (a) => h('span', { class: `status status-${a.status}` }, STATUS_LABELS[a.status] || a.status) },
         { label: 'Ref', cls: 'hide-mobile', render: (a) => h('code', {}, a.reference || '—') },
+        { label: 'Visit', render: (a) => (canFinish(a, todayIso)
+          ? h('div', { class: 'visit-actions' },
+            h('button', { type: 'button', class: 'button button-small button-primary', title: 'Patient came: mark the visit completed (sends the thank-you email once)', onclick: () => act(a, { status: 'completed' }) }, icon('fas fa-check'), ' Done'), ' ',
+            h('button', { type: 'button', class: 'button button-small', title: 'Patient did not come', onclick: () => act(a, { status: 'no-show' }) }, 'No-show'))
+          : (a.status === 'completed' ? h('span', { class: 'help' }, icon('fas fa-check'), ' Done') : h('span', { class: 'help' }, '—'))) },
       ] }));
     };
 
@@ -1131,7 +1138,7 @@
       replace(out.appointment);
       if (out.manualUrl) { window.open(out.manualUrl, '_blank', 'noopener'); toast('WhatsApp opened with the message ready. Press send there.'); }
       else if (out.warning) toast(out.warning, true);
-      else toast(body.notify || body.reply ? 'WhatsApp message sent.' : 'Appointment updated.');
+      else toast(body.notify || body.reply ? 'WhatsApp message sent.' : body.status === 'completed' ? (a.email ? 'Visit marked done. The patient gets a thank-you email with the review link.' : 'Visit marked done.') : 'Appointment updated.');
       if (close) close();
       openAppointment(out.appointment);
     });
