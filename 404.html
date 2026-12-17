@@ -229,6 +229,18 @@
 <style>
 a, a:hover, a:focus, a:active, a:visited { text-decoration: none !important; }
 .table-dark th { background-color: #2da658 !important; border-color: #2da658; }
+/* Blog date badge: day above month, not squeezed together */
+.single-portfolio-blog-grid .time-wrap { width: 58px; height: auto; padding: 8px 0 7px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.15); line-height: 1; }
+.single-portfolio-blog-grid .time-wrap .date { display: block; font-size: 22px; font-weight: 800; line-height: 1; }
+.single-portfolio-blog-grid .time-wrap .month { display: block; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin-top: 3px; }
+/* Keep "back to top" clear of the WhatsApp chat button */
+.back-to-top { right: 30px !important; bottom: 104px !important; }
+/* Cards: softer, consistent hover */
+.appointment-single-item, .single-portfolio-blog-grid { transition: transform .2s ease, box-shadow .2s ease; }
+.appointment-single-item:hover, .single-portfolio-blog-grid:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(16,34,58,.12); }
+@media (prefers-reduced-motion: reduce) { .appointment-single-item, .single-portfolio-blog-grid { transition: none; } .appointment-single-item:hover, .single-portfolio-blog-grid:hover { transform: none; } }
+/* Text pasted from Google Docs keeps the site font and size */
+.lawyer-about-area .content p span, .lawyer-about-area p span { font-family: inherit !important; font-size: inherit !important; color: inherit !important; }
 </style>
 <div class="top-bar-area header-variant-10"><div class="container"><div class="row"><div class="col-lg-12"><div class="top-bar-inner">
 <div class="left-content"><ul class="social-icons"><li><a href="https://www.facebook.com/devamedicalcenter" target="_blank" rel="noopener" aria-label="Facebook"><i class="fab fa-facebook"></i></a></li><li><a href="https://www.instagram.com/devamedicalcenter/" target="_blank" rel="noopener" aria-label="Instagram"><i class="fab fa-instagram"></i></a></li><li><a href="https://www.linkedin.com/in/devamc/" target="_blank" rel="noopener" aria-label="LinkedIn"><i class="fab fa-linkedin"></i></a></li><li><a href="https://x.com/DevaCenter" target="_blank" rel="noopener" aria-label="Twitter (X)"><i class="fab fa-twitter-square"></i></a></li><li><a href="https://wa.me/250788333111?text=Welcome%20to%20Deva%20Medical%20Center%2C%20how%20can%20we%20help%20you%3F" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fab fa-whatsapp"></i></a></li></ul></div>
@@ -277,7 +289,7 @@ a, a:hover, a:focus, a:active, a:visited { text-decoration: none !important; }
 <script src="/assets/frontend/js/slick.js"></script>
 <script src="/assets/frontend/js/main.js"></script>
 <script src="/assets/frontend/js/toastr.min.js"></script>
-<script src="/assets/frontend/js/deva-site.js?v=ba5f3c8db6" defer></script>
+<script src="/assets/frontend/js/deva-site.js?v=89eeccf8f9" defer></script>
 
 </body>
 </html>
