@@ -265,3 +265,10 @@ test('public live schedule shows each doctor\'s free time from their clinic cale
   res = (await anon('GET', '/api/schedule/live')).data;
   assert.deepEqual(res.days[ROW.id][day], { slots: [], off: true });
 });
+
+test('a completed visit sends one thank-you email with the Google review link', () => {
+  const gmail = require('../lib/gmail');
+  const m = gmail.patientEmail('thanks', { name: 'Jean Doe', email: 'j@example.com', doctorName: 'Dr. A', reference: 'DV-1' }, 'Mon 14 Dec, 10:00');
+  assert.match(m.subject, /^Thank you for visiting us/);
+  assert.ok(m.text.includes(gmail.REVIEW_URL));
+});
