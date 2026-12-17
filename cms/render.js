@@ -89,6 +89,9 @@ function recentPostItems(posts, n) {
   return posts.slice(0, n).map((p) => `<li class="single-recent-post-item"><div class="thumb"><img alt="${esc(p.title)}" src="${href(p.image)}"/></div><div class="content"><h4 class="title"><a href="${href(postUrl(p))}">${esc(p.title)}</a></h4><span class="time"><i class="far fa-calendar-alt"></i> ${fmtLong(p.date)}</span></div></li>`).join('');
 }
 
+// The clinic's Google review link (Google Business Profile → Get more reviews).
+const reviewUrl = (s) => s.reviewUrl || 'https://g.page/r/CTIY1LnMuy5mEAE/review';
+
 function footer(s, posts, year) {
   const social = (s.social || []).filter((x) => x.url).map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(SOCIAL_NAMES[x.network] || x.network)}</a></li>`).join('');
   return `<footer class="footer-area home-variant-10"><div class="footer-top padding-top-90 padding-bottom-65"><div class="container"><div class="row">
@@ -99,7 +102,7 @@ function footer(s, posts, year) {
 <li class="single-info-item"><div class="icon"><i class="fa fa-phone"></i></div><div class="details"><a href="${telHref(s.phone)}">${esc(s.phone)}</a></div></li>
 <li class="single-info-item"><div class="icon"><i class="fas fa-envelope-open"></i></div><div class="details"><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></div></li>
 </ul></div></div></div>
-<div class="col-lg-3 col-md-6"><div class="footer-widget widget widget_nav_menu"><h4 class="widget-title">Follow Us</h4><ul>${social}</ul></div></div>
+<div class="col-lg-3 col-md-6"><div class="footer-widget widget widget_nav_menu"><h4 class="widget-title">Follow Us</h4><ul>${social}</ul>${reviewUrl(s) ? `<a class="deva-review-link" href="${esc(reviewUrl(s))}" target="_blank" rel="noopener" style="display:inline-block;margin-top:14px;padding:10px 16px;border-radius:999px;background:#fff;color:#0B2A63;font-weight:700">&#9733; Review us on Google</a>` : ''}</div></div>
 </div></div></div>
 <div class="copyright-area copyright-bg"><div class="container"><div class="row"><div class="col-lg-12"><div class="copyright-item"><div class="copyright-area-inner">&copy; ${year} ${esc(s.copyright)} · <a href="${href('/privacy-policy')}">Privacy policy</a></div></div></div></div></div></div>
 </footer>`;
@@ -131,7 +134,9 @@ function seoTitle(ctx, title, custom) {
 function page(ctx, { url, title, description, image, isHome = false, crumbs = null, main, scripts = '', titleTag = '', noindex = false, jsonld = [], ogType = '' }) {
   const s = ctx.settings;
   const fullTitle = isHome ? (s.seo?.title || s.siteName) : seoTitle(ctx, title, titleTag);
-  const desc = (description || s.seo?.description || '').slice(0, 300);
+  // Search results show about 160 characters: cut longer descriptions at a word, with an ellipsis.
+  const rawDesc = String(description || s.seo?.description || '').replace(/\s+/g, ' ').trim();
+  const desc = rawDesc.length <= 160 ? rawDesc : `${rawDesc.slice(0, 157).replace(/\s+\S*$/, '').replace(/[\s,;:.–-]+$/, '')}…`;
   const ogImage = image || s.seo?.ogImage || s.logo;
   const ogImageAbs = /^https?:/.test(ogImage || '') ? ogImage : SITE_URL + encodeURI(ogImage || '');
   const canonical = SITE_URL + encodeURI(url === '/' ? '/' : url.replace(/\/+$/, ''));
@@ -527,7 +532,8 @@ function renderSite(content, options = {}) {
   add('/contact', renderContact(ctx));
   add('/book', renderBook(ctx));
   for (const p of ctx.pages) {
-    add(`/${p.slug}`, page(ctx, { url: `/${p.slug}`, title: p.title, description: p.metaDescription, crumbs: [], main: p.html || '' }));
+    // The page header already holds the one <h1>; headings inside the content become <h2>.
+    add(`/${p.slug}`, page(ctx, { url: `/${p.slug}`, title: p.title, description: p.metaDescription, crumbs: [], main: (p.html || '').replace(/<(\/?)h1(\b[^>]*)>/gi, '<$1h2$2>') }));
   }
   files['sitemap.xml'] = sitemap(urls);
   files['robots.txt'] = seo.robots();

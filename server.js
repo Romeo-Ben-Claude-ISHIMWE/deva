@@ -682,8 +682,13 @@ route('PATCH', /^\/api\/appointments\/([\w-]+)$/, { permission: 'appointments' }
   if (body.notify && (!whatsapp.TEMPLATES[body.notify] || body.notify === 'staff')) throw new HttpError(400, 'Unknown message.');
   const by = user.name || user.username;
   const gFeats = googleFeatures(await googleState());
-  const emailKind = (body.date || body.time) ? 'moved' : (body.status === 'confirmed' && body.notify === 'confirmed' ? 'confirmed' : '');
-  const queueEmail = (item) => { if (emailKind && gFeats.gmail && item.email && item.date) item.outbox = [...(item.outbox || []), outboxItem('email', 'patient', emailKind)]; };
+  // Marking a visit "completed" sends the patient one thank-you email asking for a Google review.
+  const emailKind = (body.date || body.time) ? 'moved' : (body.status === 'confirmed' && body.notify === 'confirmed' ? 'confirmed' : (body.status === 'completed' ? 'thanks' : ''));
+  const queueEmail = (item) => {
+    if (!emailKind || !gFeats.gmail || !item.email || !item.date) return;
+    if (emailKind === 'thanks' && (item.outbox || []).some((o) => o.kind === 'thanks')) return;
+    item.outbox = [...(item.outbox || []), outboxItem('email', 'patient', emailKind)];
+  };
 
   // Changing the day or time: check the new slot first.
   let move = null;
