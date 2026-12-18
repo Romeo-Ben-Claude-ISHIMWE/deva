@@ -347,6 +347,27 @@ function doctorsListMain(ctx, doctors, activeSpecialty) {
 </div></section>`;
 }
 
+function initials(name) {
+  return String(name || '').replace(/^(dr|prof)\.?\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+}
+
+function teamMain(ctx) {
+  const groups = [];
+  for (const m of ctx.team.members) {
+    let g = groups.find((x) => x.name === m.group);
+    if (!g) groups.push(g = { name: m.group, members: [] });
+    g.members.push(m);
+  }
+  const card = (m) => `<div class="col-lg-3 col-md-4 col-6"><div class="deva-team-card">
+${m.photo ? `<div class="deva-team-photo"><img alt="${esc(m.name)}" loading="lazy" src="${href(m.photo)}"/></div>` : `<div class="deva-team-photo deva-team-initials" aria-hidden="true">${esc(initials(m.name))}</div>`}
+<div class="deva-team-body"><h3 class="deva-team-name">${esc(m.name)}</h3>${m.role ? `<p class="deva-team-role">${esc(m.role)}</p>` : ''}${m.bio ? `<p class="deva-team-bio">${esc(m.bio)}</p>` : ''}</div></div></div>`;
+  return `<section class="padding-top-100 padding-bottom-90"><div class="container">
+${ctx.team.intro ? `<div class="row justify-content-center"><div class="col-lg-8"><p class="deva-team-intro">${esc(ctx.team.intro)}</p></div></div>` : ''}
+${groups.map((g) => `${groups.length > 1 || g.name !== 'Our team' ? `<div class="text-center"><h2 class="deva-team-group">${esc(g.name)}</h2></div>` : ''}<div class="row justify-content-center">${g.members.map(card).join('')}</div>`).join('\n')}
+<div class="deva-team-doctors"><p>Looking for a doctor?</p><a class="boxed-btn" href="/doctors">Meet our doctors</a></div>
+</div></section>`;
+}
+
 function renderDoctor(ctx, d) {
   const sp = ctx.specialtyById.get(d.specialtyId);
   const rows = ctx.schedule.filter((r) => String(r.doctorId) === String(d.id));
@@ -488,9 +509,21 @@ function buildContext(content, now = new Date()) {
     posts: ((content.posts || {}).posts || []).filter((p) => p.status === 'published' && (!p.date || p.date <= now.toISOString().slice(0, 10)))
       .sort((a, b) => String(b.date).localeCompare(String(a.date)) || a.id - b.id),
     pages: ((content.pages || {}).pages || []).filter((p) => p.status !== 'draft'),
+    team: { intro: (content.team || {}).intro || '', members: ((content.team || {}).members || []).filter((m) => m.published !== false).sort(byOrder) },
     year: now.getFullYear(),
   };
   ctx.specialtyById = new Map(ctx.specialties.map((s) => [s.id, s]));
+  // The team page shows up in the menu, under "About Deva", as soon as one person is published.
+  if (ctx.team.members.length) {
+    const menuItems = JSON.parse(JSON.stringify(ctx.settings.menu || []));
+    const linked = (items) => items.some((m) => m.url === '/our-team' || linked(m.children || []));
+    if (!linked(menuItems)) {
+      const about = menuItems.find((m) => (m.children || []).some((c) => c.url === '/clinic'));
+      if (about) about.children.splice(about.children.findIndex((c) => c.url === '/clinic') + 1, 0, { label: 'Our Team', url: '/our-team' });
+      else menuItems.splice(Math.min(1, menuItems.length), 0, { label: 'Our Team', url: '/our-team' });
+    }
+    ctx.settings = { ...ctx.settings, menu: menuItems };
+  }
   // A job title that is blank or just repeats the doctor's name says nothing: show the specialty instead.
   for (const d of ctx.doctors) {
     const sp = ctx.specialtyById.get(d.specialtyId);
@@ -537,6 +570,11 @@ function renderSite(content, options = {}) {
 
   add('/contact', renderContact(ctx));
   add('/book', renderBook(ctx));
+  if (ctx.team.members.length) {
+    add('/our-team', page(ctx, { url: '/our-team', title: 'Our Team', titleTag: seoTitle(ctx, 'Our Team in Nyarutarama, Kigali'),
+      description: ctx.team.intro ? ctx.team.intro.slice(0, 300) : `Meet the people behind ${ctx.settings.siteName} in Nyarutarama, Kigali: ${ctx.team.members.slice(0, 4).map((m) => `${m.name}${m.role ? ` (${m.role})` : ''}`).join(', ')}.`,
+      crumbs: [], main: teamMain(ctx) }));
+  }
   for (const p of ctx.pages) {
     // The page header already holds the one <h1>; headings inside the content become <h2>.
     add(`/${p.slug}`, page(ctx, { url: `/${p.slug}`, title: p.title, description: p.metaDescription, crumbs: [], main: (p.html || '').replace(/<(\/?)h1(\b[^>]*)>/gi, '<$1h2$2>') }));

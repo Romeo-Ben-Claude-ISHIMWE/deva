@@ -9,7 +9,7 @@ const { renderSite } = require('./render');
 const { stamp, ADMIN_ASSETS } = require('./assets');
 
 const root = path.resolve(__dirname, '..');
-const CONTENT_FILES = ['settings', 'home', 'doctors', 'departments', 'posts', 'pages'];
+const CONTENT_FILES = ['settings', 'home', 'doctors', 'departments', 'posts', 'pages', 'team'];
 const MANIFEST = 'content/.generated.json';
 
 function loadContent(dir = root) {

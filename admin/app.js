@@ -252,6 +252,7 @@
     { id: 'media', label: 'Media', icon: 'fas fa-photo-video', href: '#/media', perm: 'media' },
     { id: 'pages', label: 'Pages', icon: 'far fa-file-alt', href: '#/pages', perm: 'content', sub: [['All Pages', '#/pages'], ['Add New', '#/pages/new']] },
     { id: 'doctors', label: 'Doctors', icon: 'fas fa-user-md', href: '#/doctors', perm: 'content', sub: [['All Doctors', '#/doctors'], ['Add New', '#/doctors/new'], ['Schedule', '#/schedule'], ['Specialties', '#/specialties']] },
+    { id: 'team', label: 'Team', icon: 'fas fa-users', href: '#/team', perm: 'content', sub: [['All Team', '#/team'], ['Add New', '#/team/new']] },
     { id: 'departments', label: 'Departments', icon: 'fas fa-clinic-medical', href: '#/departments', perm: 'content', sub: [['All Departments', '#/departments'], ['Add New', '#/departments/new']] },
     { id: 'appearance', label: 'Appearance', icon: 'fas fa-paint-brush', href: '#/homepage', perm: 'content', sub: [['Homepage', '#/homepage'], ['Menus', '#/menus']] },
     { id: 'users', label: 'Users', icon: 'fas fa-users', href: '#/users', perm: 'users' },
@@ -553,6 +554,60 @@
               await save('doctors', all, `Delete doctor: ${doc.name}`); location.hash = '#/doctors';
             } }),
           postbox('Photo', imageField(doc, 'photo'), h('p', { class: 'help' }, 'A portrait photo works best (about 450 × 550 px).'))))));
+  }
+
+  // ------------------------------------------------------------------ team (public "Our Team" page)
+  const TEAM_GROUPS = ['Leadership', 'Reception', 'Nursing', 'Laboratory', 'Administration', 'Our team'];
+  async function viewTeam() {
+    const { data } = await load('team', true);
+    const all = clone(data); all.members = all.members || [];
+    const move = async (i, d) => { const j = i + d; [all.members[i], all.members[j]] = [all.members[j], all.members[i]]; await save('team', all, 'Reorder team'); route(); };
+    const shown = all.members.filter((m) => m.published !== false).length;
+    return shell('team', h('div', {}, h('h1', {}, 'Team', h('a', { class: 'button page-title-action', href: '#/team/new' }, 'Add New Person')),
+      h('p', { class: 'help' }, shown ? ['The ', h('a', { href: '/our-team', target: '_blank', rel: 'noopener' }, 'Our Team page'), ' shows these people in this order, grouped by their group. Doctors have their own page.']
+        : 'Add the owner, receptionists and other staff here. The “Our Team” page appears on the website, and in the menu under About Deva, once the first person is saved and shown.'),
+      postbox('Introduction at the top of the page', textarea(all, 'intro', { rows: 3, maxlength: 800, placeholder: 'e.g. Behind every visit is a team that cares. Meet the people who welcome you, organise your care and keep Deva running.' }),
+        h('button', { type: 'button', class: 'button', onclick: (e) => guard(async () => { await save('team', all, 'Update team introduction'); toast('Introduction saved.'); }, e.currentTarget) }, 'Save introduction')),
+      listTable({ rows: all.members.map((m, i) => ({ m, i })), empty: 'No one added yet.', columns: [
+        { label: '', cls: 'thumb-cell hide-mobile', render: ({ m }) => (m.photo ? h('img', { src: mediaSrc(m.photo), alt: '' }) : '') },
+        { label: 'Name', render: ({ m }) => [h('a', { class: 'row-title', href: `#/team/${m.id}` }, m.name), m.published === false ? h('span', { class: 'state' }, ' — Hidden') : null, h('div', { class: 'help' }, m.role),
+          h('div', { class: 'row-actions' }, h('a', { href: `#/team/${m.id}` }, 'Edit'))] },
+        { label: 'Group', cls: 'hide-mobile', render: ({ m }) => m.group || 'Our team' },
+        { label: 'Order', render: ({ i }) => [h('button', { type: 'button', class: 'button button-small', 'aria-label': 'Move up', disabled: i === 0, onclick: (e) => guard(() => move(i, -1), e.currentTarget) }, icon('fas fa-arrow-up')), ' ',
+          h('button', { type: 'button', class: 'button button-small', 'aria-label': 'Move down', disabled: i === all.members.length - 1, onclick: (e) => guard(() => move(i, 1), e.currentTarget) }, icon('fas fa-arrow-down'))] },
+      ] })));
+  }
+
+  async function viewTeamEditor(id) {
+    const { data } = await load('team', true);
+    const all = clone(data); all.members = all.members || [];
+    const isNew = id === 'new';
+    const m = isNew ? { id: 0, name: '', role: '', group: 'Reception', photo: '', bio: '', published: true } : all.members.find((x) => String(x.id) === id);
+    if (!m) return shell('team', h('div', { class: 'notice err' }, h('p', {}, 'Person not found.')));
+    if (isNew) all.members.push(m);
+    const doSave = async () => {
+      if (!String(m.name).trim()) return toast('Please enter the name.', true);
+      const saved = await save('team', all, `${isNew ? 'Add' : 'Update'} team member: ${m.name}`);
+      const match = (saved.members || []).filter((x) => x.name === String(m.name).trim()).pop();
+      if (isNew && match) location.hash = `#/team/${match.id}`; else route();
+    };
+    return shell('team', h('div', {}, h('h1', {}, isNew ? 'Add Team Member' : 'Edit Team Member'),
+      h('div', { class: 'editor-layout' },
+        h('div', {}, input(m, 'name', { class: 'title-input', placeholder: 'Full name, e.g. Aline Uwase', 'aria-label': 'Name' }),
+          postbox('Details',
+            h('div', { class: 'grid2' }, field('Role', input(m, 'role', { placeholder: 'e.g. Receptionist' }), 'Shown under the name.'),
+              field('Group', input(m, 'group', { list: 'team-groups' }), 'People with the same group are shown together, e.g. Leadership, Reception.')),
+            h('datalist', { id: 'team-groups' }, TEAM_GROUPS.map((g) => h('option', { value: g }))),
+            field('Short introduction (optional)', textarea(m, 'bio', { rows: 4, maxlength: 600 }), 'One or two sentences, e.g. languages spoken or years at Deva.'))),
+        h('div', {},
+          publishBox({ label: isNew ? 'Publish' : 'Update', onSave: doSave, content: [checkbox(m, 'published', 'Show on the website'),
+            h('p', { class: 'help' }, 'Only add people who have agreed to have their name and photo on the website.')],
+            onDelete: isNew ? null : async () => {
+              if (!confirm(`Remove ${m.name} from the team page?`)) return;
+              all.members = all.members.filter((x) => x !== m);
+              await save('team', all, `Remove team member: ${m.name}`); location.hash = '#/team';
+            } }),
+          postbox('Photo', imageField(m, 'photo'), h('p', { class: 'help' }, 'A portrait photo works best (about 450 × 560 px). Without a photo, their initials are shown.'))))));
   }
 
   // ------------------------------------------------------------------ schedule calendar
@@ -1278,6 +1333,7 @@
     [/^\/posts$/, viewPosts, 'content'], [/^\/posts\/(new|\d+)$/, viewPostEditor, 'content'], [/^\/categories$/, viewCategories, 'content'],
     [/^\/pages$/, viewPages, 'content'], [/^\/pages\/(.+)$/, viewPageEditor, 'content'],
     [/^\/doctors$/, viewDoctors, 'content'], [/^\/doctors\/(new|\d+)$/, viewDoctorEditor, 'content'], [/^\/schedule$/, viewSchedule, 'content'], [/^\/specialties$/, viewSpecialties, 'content'],
+    [/^\/team$/, viewTeam, 'content'], [/^\/team\/(new|\d+)$/, viewTeamEditor, 'content'],
     [/^\/departments$/, viewDepartments, 'content'], [/^\/departments\/(new|\d+)$/, viewDepartmentEditor, 'content'],
     [/^\/homepage$/, viewHomepage, 'content'], [/^\/menus$/, viewMenus, 'content'],
     [/^\/media$/, viewMedia, 'media'], [/^\/settings$/, viewSettings, 'settings'], [/^\/users$/, viewUsers, 'users'], [/^\/profile$/, viewProfile, 'dashboard'],
