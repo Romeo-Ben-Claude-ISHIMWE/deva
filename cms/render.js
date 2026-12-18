@@ -207,7 +207,7 @@ function doctorCard(ctx, d, homeVariant) {
   const sp = ctx.specialtyById.get(d.specialtyId);
   const catLink = sp ? `<a href="${href(specialtyUrl(sp))}">${homeVariant ? '' : esc(sp.name)}</a>` : '';
   const card = `<div class="appointment-single-item${homeVariant ? ' lawyyer-home' : ''}"><div class="thumb" style="background-image: url(${href(d.photo)});">${homeVariant ? '' : `<div class="cat">${catLink}</div>`}</div>
-<div class="content"><span class="designation">${esc(d.designation)}</span><a href="${href(doctorUrl(d))}"><h4 class="title">${esc(d.name)}</h4></a>
+<div class="content"><span class="designation">${esc(d.role)}</span><a href="${href(doctorUrl(d))}"><h4 class="title">${esc(d.name)}</h4></a>
 <span class="location"><i class="fas fa-map-marker-alt"></i>${esc(d.location)}</span><p>${esc(words(d.shortDescription, 10))}</p>
 <div class="btn-wrapper"><a class="boxed-btn" href="${href(doctorUrl(d))}"${homeVariant ? ' style="color:#2da658"' : ''}>Book Now${homeVariant ? ' <i class="fas fa-long-arrow-alt-right"></i>' : ''}</a></div></div></div>`;
   return homeVariant ? card : `<div class="col-lg-4">${card}</div>`;
@@ -291,7 +291,7 @@ ${a.buttonLabel ? `<div class="btn-wrapper"><a class="boxed-btn lawyer-home" hre
 
   if (sec.doctors?.visible !== false) {
     out.push(`<div class="const-team-member-area padding-top-60 padding-bottom-60"><div class="container">${sectionTitle(sec.doctors)}<div class="row justify-content-center"><div class="col-lg-12"><div class="team-member-carousel-area margin-top-10">
-<div class="industry-member-carousel global-carousel-init logistic-dots lawyer-home" data-autoplay="true" data-desktopitem="4" data-dots="true" data-loop="true" data-margin="30" data-mobileitem="1" data-stagepadding="0" data-tabletitem="2">${ctx.doctors.map((d) => doctorCard(ctx, d, true)).join('')}</div>
+<div class="industry-member-carousel global-carousel-init logistic-dots lawyer-home" data-autoplay="true" data-desktopitem="4" data-dots="true" data-loop="false" data-margin="30" data-mobileitem="1" data-stagepadding="0" data-tabletitem="2">${ctx.doctors.map((d) => doctorCard(ctx, d, true)).join('')}</div>
 </div></div></div></div></div>`);
   }
 
@@ -352,7 +352,7 @@ function renderDoctor(ctx, d) {
   const rows = ctx.schedule.filter((r) => String(r.doctorId) === String(d.id));
   const main = `<section class="blog-details-content-area padding-top-100 padding-bottom-100"><div class="container"><div class="row"><div class="col-lg-12"><div class="appointment-details-item">
 <div class="top-part"><div class="thumb"><img alt="${esc(d.name)}" class="full" src="${href(d.photo)}"/></div>
-<div class="content"><span class="designation">${esc(d.designation)}</span><h2 class="title">${esc(d.name)}</h2>
+<div class="content"><span class="designation">${esc(d.role)}</span><h2 class="title">${esc(d.name)}</h2>
 <div class="short-description" style="font-size:25px;">${esc(d.shortDescription)}</div>
 <div class="location"><i class="fas fa-map-marked-alt"></i> ${esc(d.location)}</div>
 ${d.bookingPhone ? `<center><b>Book your appointment: <a href="${telHref(d.bookingPhone)}" style="color:green">${esc(d.bookingPhone)}</a></b></center>` : ''}
@@ -362,14 +362,14 @@ ${sp ? `<p class="margin-top-20"><a href="${href(specialtyUrl(sp))}">More in ${e
 <div class="col-lg-7">${d.bio ? `<div class="description-wrap"><h3 class="title">About ${esc(d.name)}</h3>${d.bio}</div>` : ''}
 ${rows.length ? `<h3 class="title margin-top-40">Availability</h3>${scheduleBlock(ctx, rows, 'doctor')}` : ''}</div>
 <div class="col-lg-5"><div class="right-content-wrap deva-form-card deva-book-card">${rows.length && (ctx.settings.booking || {}).enabled !== false
-  ? `<h3 class="title">Book with ${esc(d.name)}</h3><p>Pick a free day and time online. You will get a WhatsApp message to confirm.</p><div class="btn-wrapper"><a class="boxed-btn lawyer-page" href="/book?doctor=${d.id}">See free times &amp; book</a></div><p class="deva-book-alt">Prefer to talk? Call <a href="${telHref(d.bookingPhone || ctx.settings.phone)}">${esc(d.bookingPhone || ctx.settings.phone)}</a></p>`
+  ? `<h3 class="title">Book with ${esc(d.name)}</h3><p>Pick a free day and time online. Our team will confirm your appointment.</p><div class="btn-wrapper"><a class="boxed-btn lawyer-page" href="/book?doctor=${d.id}">See free times &amp; book</a></div><p class="deva-book-alt">Prefer to talk? Call <a href="${telHref(d.bookingPhone || ctx.settings.phone)}">${esc(d.bookingPhone || ctx.settings.phone)}</a></p>`
   : appointmentForm(ctx, { title: `Book with ${d.name}`, doctorId: d.id })}</div></div>
 </div>
 </div></div></div></div></section>`;
   // The shorter of the specialty and the job title, capitalised; "in Kigali" only when it still fits.
-  const role = [sp && sp.name, d.designation].filter(Boolean).sort((a, b) => a.length - b.length)[0] || 'Doctor';
+  const role = [sp && sp.name, d.role].filter(Boolean).sort((a, b) => a.length - b.length)[0] || 'Doctor';
   const spName = role.charAt(0).toUpperCase() + role.slice(1);
-  const autoDesc = `${d.name}, ${d.designation} at ${ctx.settings.siteName} in Nyarutarama, Kigali. ${words(d.shortDescription, 18)} Book online and get WhatsApp confirmation.`;
+  const autoDesc = `${d.name}, ${d.role} at ${ctx.settings.siteName} in Nyarutarama, Kigali. ${words(d.shortDescription, 18)} See free times and book online.`.replace(/\s+/g, ' ');
   return page(ctx, { url: doctorUrl(d), title: d.name, titleTag: seoTitle(ctx, `${d.name} – ${spName}${`${d.name} – ${spName} in Kigali | Deva`.length <= 65 ? ' in Kigali' : ''}`), description: d.metaDescription || autoDesc, image: d.photo, crumbs: [['Doctors', '/doctors'], ...(sp ? [[sp.name, specialtyUrl(sp)]] : [])], main, ogType: 'profile', jsonld: [seo.physician(ctx, d, doctorUrl(d))] });
 }
 
@@ -491,6 +491,12 @@ function buildContext(content, now = new Date()) {
     year: now.getFullYear(),
   };
   ctx.specialtyById = new Map(ctx.specialties.map((s) => [s.id, s]));
+  // A job title that is blank or just repeats the doctor's name says nothing: show the specialty instead.
+  for (const d of ctx.doctors) {
+    const sp = ctx.specialtyById.get(d.specialtyId);
+    const t = String(d.designation || '').trim();
+    d.role = (!t || t.toLowerCase() === String(d.name || '').trim().toLowerCase()) ? (sp ? sp.name : 'Doctor') : t;
+  }
   ctx.categoryById = new Map(ctx.categories.map((c) => [c.id, c]));
   return ctx;
 }

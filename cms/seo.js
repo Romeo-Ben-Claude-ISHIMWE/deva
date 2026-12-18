@@ -88,8 +88,8 @@ function physician(ctx, d, url) {
     url: SITE_URL + encodeURI(url),
     image: abs(d.photo),
     description: d.shortDescription || undefined,
-    jobTitle: d.designation || undefined,
-    medicalSpecialty: specialtiesOf(d.designation, sp && sp.name),
+    jobTitle: d.role || d.designation || undefined,
+    medicalSpecialty: specialtiesOf(d.role || d.designation, sp && sp.name),
     telephone: d.bookingPhone || ctx.settings.phone,
     address: address(ctx.settings),
     worksFor: { '@id': CLINIC_ID },
@@ -154,7 +154,7 @@ function defaultFaq(ctx) {
   if ((s.openingHours || []).length) out.push({ q: `What are ${s.siteName}'s opening hours?`, a: `We are open ${(s.openingHours || []).join(' ')}.` });
   out.push({ q: 'How do I book an appointment?', a: `Book online at ${SITE_URL}/book by choosing a doctor, a free day and a time. You can also call ${s.phone}${s.whatsapp ? ` or message us on WhatsApp at +${s.whatsapp}` : ''}.` });
   if (specs.length) out.push({ q: `What medical services does ${s.siteName} offer?`, a: `Our departments are ${specs.join(', ')}.` });
-  if (ctx.doctors.length) out.push({ q: `Which doctors work at ${s.siteName}?`, a: ctx.doctors.map((d) => `${d.name} (${d.designation})`).join('; ') + '.' });
+  if (ctx.doctors.length) out.push({ q: `Which doctors work at ${s.siteName}?`, a: ctx.doctors.map((d) => `${d.name} (${d.role || d.designation})`).join('; ') + '.' });
   return out;
 }
 const faqOf = (ctx) => ((ctx.settings.faq || []).length ? ctx.settings.faq : defaultFaq(ctx));
@@ -205,7 +205,7 @@ function llmsTxt(ctx, { doctorUrl, departmentUrl, postUrl }) {
     ...ctx.departments.map((d) => line(d.title, departmentUrl(d), d.excerpt)),
     '',
     '## Doctors',
-    ...ctx.doctors.map((d) => line(d.name, doctorUrl(d), d.designation)),
+    ...ctx.doctors.map((d) => line(d.name, doctorUrl(d), d.role || d.designation)),
     '',
     '## Frequently asked questions',
     ...faqOf(ctx).flatMap((f) => [`### ${f.q}`, f.a, '']),
