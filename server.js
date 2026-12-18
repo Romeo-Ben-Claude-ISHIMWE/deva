@@ -210,9 +210,9 @@ route('GET', '/api/dashboard', { permission: 'dashboard' }, async (req, res, { u
 });
 
 // --- content ---------------------------------------------------------------
-const CONTENT_PERMISSION = { settings: 'settings', home: 'content', doctors: 'content', departments: 'content', posts: 'content', pages: 'content' };
+const CONTENT_PERMISSION = { settings: 'settings', home: 'content', doctors: 'content', departments: 'content', posts: 'content', pages: 'content', team: 'content' };
 
-route('GET', /^\/api\/content\/(settings|home|doctors|departments|posts|pages)$/, { permission: 'dashboard' }, async (req, res, { user, params }) => {
+route('GET', /^\/api\/content\/(settings|home|doctors|departments|posts|pages|team)$/, { permission: 'dashboard' }, async (req, res, { user, params }) => {
   const name = params[1];
   // Receptionists may read the doctor list (to show names on appointments) but not edit it.
   if (!auth.can(user, CONTENT_PERMISSION[name]) && !(name === 'doctors' && auth.can(user, 'appointments'))) throw new HttpError(403, 'You do not have access to this section.');
@@ -221,7 +221,7 @@ route('GET', /^\/api\/content\/(settings|home|doctors|departments|posts|pages)$/
   json(res, 200, { data, version });
 });
 
-route('PUT', /^\/api\/content\/(settings|home|doctors|departments|posts|pages)$/, { permission: 'dashboard', limit: 3 * 1024 * 1024 }, async (req, res, { user, params, body }) => {
+route('PUT', /^\/api\/content\/(settings|home|doctors|departments|posts|pages|team)$/, { permission: 'dashboard', limit: 3 * 1024 * 1024 }, async (req, res, { user, params, body }) => {
   const name = params[1];
   if (!auth.can(user, CONTENT_PERMISSION[name])) throw new HttpError(403, 'You do not have access to this section.');
   const data = content.normalize(name, body.data);
