@@ -16,7 +16,9 @@ The dashboard shows which mode is active, at the top of **Appointments**.
 
 ## Connecting the WhatsApp Business Platform (Cloud API)
 
-You need a Meta Business account and a phone number for the API. A number used with the Cloud API **cannot also be used in the normal WhatsApp or WhatsApp Business app**. Use a new number, or move the clinic number over knowing the phone app stops working for it.
+You need a Meta Business account and a phone number for the API. Connected directly (as below), a number used with the Cloud API **cannot also be used in the WhatsApp or WhatsApp Business app**: use a new number, or move the clinic number over knowing the phone app stops working for it.
+
+To keep **0788 333 111 in the WhatsApp Business app** and send from it automatically too, Meta's *coexistence* is needed. It is set up only through a WhatsApp partner (a Solution Partner or Tech Provider, for example 360dialog), using their sign-up flow; chats then show in both the app and the website. Groups are not synced, and broadcast lists and disappearing messages stop working on that number. The partner's API address and key replace the Graph API values below.
 
 1. **Create the app.** Go to developers.facebook.com → My Apps → Create app → choose **Business** → add the **WhatsApp** product, and link your Meta Business account.
 2. **Add the number.** In WhatsApp → API Setup, add and verify the clinic's number. Copy its **Phone number ID**.
@@ -32,6 +34,9 @@ You need a Meta Business account and a phone number for the API. A number used w
 
    **`deva_appointment_update`**
    > Hello {{1}}, we need to change your appointment with {{2}} on {{3}} at {{4}} (reference {{5}}). Please reply to this message or call us so we can find another time.
+
+   **`deva_visit_thank_you`** (sent once when staff mark the visit **Done**)
+   > Hello {{1}}, thank you for visiting Deva Medical Center and seeing {{2}} on {{3}} at {{4}} (reference {{5}}). We hope you are feeling better. If you have a minute, please share your experience in a Google review: https://g.page/r/CTIY1LnMuy5mEAE/review
 
    Meta usually approves Utility templates within minutes to a few hours.
 6. **Add the settings in DigitalOcean.** Go to App → `admin-service` → Settings → Environment Variables → Edit. Tick **Encrypt** for the first three.

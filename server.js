@@ -766,6 +766,15 @@ route('PATCH', /^\/api\/appointments\/([\w-]+)$/, { permission: 'appointments' }
       updated = await updateAppointment(updated.file, updated.id, `WhatsApp ${entry.status} ${updated.reference || updated.id}`, (a) => { a.messages = [...(a.messages || []), entry]; });
     }
   }
+  // Marking the visit Done also sends one WhatsApp thank-you with the review link, when WhatsApp is connected.
+  if (body.status === 'completed' && !body.notify && whatsapp.isConfigured(waConfig) && updated.whatsappOk && !(updated.messages || []).some((m) => m.kind === 'thanks' && m.status !== 'failed')) {
+    const result = await notifyPatient(updated, 'thanks');
+    if (result.entry) {
+      result.entry.by = by;
+      if (result.entry.status === 'failed') warning = `WhatsApp could not send the thank-you message: ${result.entry.error}`;
+      updated = await updateAppointment(updated.file, updated.id, `WhatsApp thanks ${result.entry.status} ${updated.reference || updated.id}`, (a) => { a.messages = [...(a.messages || []), result.entry]; });
+    }
+  }
   kickSync(); // moves and cancellations reach the calendar; emails go out
   json(res, 200, { ok: true, appointment: updated, manualUrl, warning });
 });

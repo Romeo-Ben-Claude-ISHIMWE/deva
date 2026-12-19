@@ -176,6 +176,15 @@ test('staff: reply within 24 hours, move the booking, notify', async () => {
   assert.equal(sent.at(-1).body.template.name, 'deva_appointment_confirmed');
   assert.equal(sent.at(-1).body.template.components[0].parameters[3].text, '10:00 AM');
 
+  // Done: one WhatsApp thank-you with the review link, not repeated if marked Done again.
+  const done = await api('PATCH', `/api/appointments/${appt.id}`, { file: move.data.appointment.file, status: 'completed' });
+  assert.equal(done.status, 200, JSON.stringify(done.data));
+  assert.equal(sent.at(-1).body.template.name, 'deva_visit_thank_you');
+  assert.equal(done.data.appointment.messages.at(-1).kind, 'thanks');
+  const count = sent.length;
+  await api('PATCH', `/api/appointments/${appt.id}`, { file: move.data.appointment.file, status: 'completed' });
+  assert.equal(sent.length, count, 'no second thank-you');
+
   // The old 09:30 slot is free again; 10:00 is taken.
   const avail = await (await realFetch(`${base}/api/availability?scheduleId=${ROW.id}`)).json();
   assert.deepEqual(avail.days.find((x) => x.date === day).slots, ['09:00', '09:30']);
