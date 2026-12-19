@@ -117,6 +117,9 @@ test('availability lists free slots and a booking takes one', async () => {
 });
 
 test('webhook: signature, receipts, Confirm button and free text', async () => {
+  // The webhook answers first and saves just after, so wait for the saved result.
+  const until = async (check, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { try { if (check()) return; } catch {} await new Promise((r) => setTimeout(r, 25)); } };
+  const settle = () => new Promise((r) => setTimeout(r, 400));
   // Meta's verification handshake.
   assert.equal(await (await realFetch(`${base}/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=verify-me&hub.challenge=42`)).text(), '42');
   assert.equal((await realFetch(`${base}/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=42`)).status, 403);
@@ -129,14 +132,17 @@ test('webhook: signature, receipts, Confirm button and free text', async () => {
   const ts = String(Math.floor(Date.now() / 1000));
   const value = (v) => ({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: v }] }] });
   assert.equal((await signed(value({ statuses: [{ id: waId, status: 'delivered', timestamp: ts }, { id: waId, status: 'read', timestamp: ts }] }))).status, 200);
+  await until(() => readAll().find((a) => a.id === appt.id).messages[0].status === 'read');
   assert.equal(readAll().find((a) => a.id === appt.id).messages[0].status, 'read');
 
   // Another number pressing a button with this booking's id must not change it.
   await signed(value({ messages: [{ from: '250788000000', id: 'wamid.x1', timestamp: ts, type: 'button', button: { payload: `CANCEL:${appt.id}`, text: 'Cancel' } }] }));
+  await settle();
   assert.equal(readAll().find((a) => a.id === appt.id).status, 'new');
 
   const before = sent.length;
   await signed(value({ messages: [{ from: '250788123456', id: 'wamid.in1', timestamp: ts, type: 'button', button: { payload: `CONFIRM:${appt.id}`, text: 'Confirm' } }] }));
+  await until(() => readAll().find((a) => a.id === appt.id).status === 'confirmed' && sent.length === before + 1);
   let now = readAll().find((a) => a.id === appt.id);
   assert.equal(now.status, 'confirmed');
   assert.ok(now.patientConfirmedAt);
@@ -144,9 +150,11 @@ test('webhook: signature, receipts, Confirm button and free text', async () => {
   assert.equal(sent.at(-1).body.type, 'text');
   // Meta may deliver the same event twice; it is recorded once.
   await signed(value({ messages: [{ from: '250788123456', id: 'wamid.in1', timestamp: ts, type: 'button', button: { payload: `CONFIRM:${appt.id}`, text: 'Confirm' } }] }));
+  await settle();
   assert.equal(readAll().find((a) => a.id === appt.id).messages.filter((m) => m.waId === 'wamid.in1').length, 1);
 
   await signed(value({ messages: [{ from: '250788123456', id: 'wamid.in2', timestamp: ts, type: 'text', text: { body: 'Can I come at 10 instead?' } }] }));
+  await until(() => readAll().find((a) => a.id === appt.id).unread === true);
   now = readAll().find((a) => a.id === appt.id);
   assert.equal(now.unread, true);
   assert.equal(now.messages.at(-1).text, 'Can I come at 10 instead?');
@@ -188,4 +196,22 @@ test('staff: reply within 24 hours, move the booking, notify', async () => {
   // The old 09:30 slot is free again; 10:00 is taken.
   const avail = await (await realFetch(`${base}/api/availability?scheduleId=${ROW.id}`)).json();
   assert.deepEqual(avail.days.find((x) => x.date === day).slots, ['09:00', '09:30']);
+});
+
+test('360dialog: sends with its key and accepts its webhook by ?key=', async () => {
+  const wa = require('../lib/whatsapp');
+  const c = wa.config({ WHATSAPP_360DIALOG_KEY: 'd360-test-key', WHATSAPP_VERIFY_TOKEN: 'a-long-random-verify-token' });
+  assert.ok(wa.isConfigured(c));
+  const calls = [];
+  const fake = async (url, opts) => { calls.push({ url: String(url), headers: opts.headers, body: JSON.parse(opts.body) }); return new Response(JSON.stringify({ messages: [{ id: 'wamid.d1' }] }), { status: 200 }); };
+  const id = await wa.sendTemplate(c, { to: '+250788123456', kind: 'thanks', values: ['Aline', 'Dr A', 'Monday 4 January', '10:00 AM', 'DV-1'], appointmentId: 'x' }, fake);
+  assert.equal(id, 'wamid.d1');
+  assert.equal(calls[0].url, 'https://waba-v2.360dialog.io/messages');
+  assert.equal(calls[0].headers['D360-API-KEY'], 'd360-test-key');
+  assert.ok(!calls[0].headers.Authorization);
+  assert.equal(calls[0].body.template.name, 'deva_visit_thank_you');
+  assert.equal(calls[0].body.to, '250788123456');
+  assert.ok(wa.verifyKey(c, 'a-long-random-verify-token'));
+  assert.ok(!wa.verifyKey(c, 'wrong'));
+  assert.ok(!wa.verifyKey(wa.config({ WHATSAPP_VERIFY_TOKEN: 'a-long-random-verify-token' }), 'a-long-random-verify-token'), 'key check only when 360dialog is used');
 });

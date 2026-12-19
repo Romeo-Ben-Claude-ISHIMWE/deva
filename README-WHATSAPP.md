@@ -50,6 +50,23 @@ To keep **0788 333 111 in the WhatsApp Business app** and send from it automatic
    - Click **Verify and save**, then subscribe to the **messages** field.
 8. **Test it.** Book a time for yourself at devamc.com/book. You should get the WhatsApp message within seconds, and tapping **Confirm** should turn the booking green in the dashboard.
 
+## Connecting through 360dialog (keeps 0788 333 111 in the WhatsApp Business app)
+
+Requirements on the number: used in the **WhatsApp Business app** (version 2.24.17 or newer) for at least 7 days (30 recommended); not linked to the Meta Business Suite inbox or Business AI; marketing messages not turned on; the app must stay installed and be opened at least once every 13 days.
+
+1. **360dialog account.** Sign up at hub.360dialog.com, choose a plan (Regular is enough) and start **connect an existing WhatsApp Business app number** (coexistence). Sign in with the clinic's Facebook account when asked, pick or create the business portfolio, enter 0788 333 111 and scan the QR code with the WhatsApp Business app on the reception phone. Choose whether to share chat history (up to 180 days).
+2. **API key.** In the 360dialog hub, open the number and generate an **API key**. Copy it once; it is shown only then.
+3. **Templates.** Submit the five templates above (Utility, English) in the hub's template manager, with the same names and text.
+4. **DigitalOcean.** App → `admin-service` → Settings → Environment Variables, all encrypted:
+   - `WHATSAPP_360DIALOG_KEY` = the API key
+   - `WHATSAPP_VERIFY_TOKEN` = a long random text (at least 16 characters)
+   - `WHATSAPP_TEMPLATE_LANG` = `en`
+5. **Webhook** (replies, Confirm/Cancel buttons and read receipts): once, call
+   `POST https://waba-v2.360dialog.io/v1/configs/webhook` with header `D360-API-KEY: <key>` and body
+   `{"url": "https://devamc.com/api/whatsapp/webhook?key=<WHATSAPP_VERIFY_TOKEN>"}`.
+6. **Contacts.** In Settings → Booking notifications, the reception WhatsApp is the number that gets a "New booking" alert. 0788 333 111 cannot alert itself: leave it empty, or use a receptionist's own number. Every message sent to patients also appears in the WhatsApp Business app on 0788 333 111.
+7. Make a test booking with your own phone.
+
 ## Notes
 
 - **24-hour window.** WhatsApp lets the clinic send free text only within 24 hours of the patient's last message. Outside that window the dashboard opens WhatsApp for staff to send from the clinic phone, or they can use the **Confirm** / **Ask to change** buttons, which use templates.

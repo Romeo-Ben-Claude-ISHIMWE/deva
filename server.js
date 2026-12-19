@@ -788,18 +788,18 @@ route('GET', '/api/whatsapp/webhook', { public: true }, async (req, res, { url }
 });
 
 const STATUS_ORDER = { manual: 0, sent: 1, delivered: 2, read: 3, failed: 4 };
-route('POST', '/api/whatsapp/webhook', { public: true, raw: true }, async (req, res, { raw }) => {
-  if (!whatsapp.verifySignature(waConfig, raw, req.headers['x-hub-signature-256'])) throw new HttpError(401, 'Bad signature.');
+route('POST', '/api/whatsapp/webhook', { public: true, raw: true }, async (req, res, { raw, url }) => {
+  if (!whatsapp.verifySignature(waConfig, raw, req.headers['x-hub-signature-256']) && !whatsapp.verifyKey(waConfig, url.searchParams.get('key'))) throw new HttpError(401, 'Bad signature.');
   let body;
   try { body = JSON.parse(raw.toString('utf8')); } catch { throw new HttpError(400, 'Invalid JSON.'); }
   const { statuses, replies } = whatsapp.parseWebhook(body);
-  try {
-    if (statuses.length || replies.length) await applyWebhook(statuses, replies);
-  } catch (error) {
-    console.error('WhatsApp webhook', error); // Meta retries on non-200, which would only repeat the error.
-  }
+  // Answer at once (360dialog expects a reply within 80 ms), then save. Errors are logged, not retried.
   json(res, 200, { ok: true });
+  if (statuses.length || replies.length) {
+    webhookWork = webhookWork.then(() => applyWebhook(statuses, replies)).catch((error) => console.error('WhatsApp webhook', error));
+  }
 });
+let webhookWork = Promise.resolve();
 
 async function applyWebhook(statuses, replies) {
   const all = await recentAppointments();
