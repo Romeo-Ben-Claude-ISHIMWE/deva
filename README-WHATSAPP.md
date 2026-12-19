@@ -16,7 +16,9 @@ The dashboard shows which mode is active, at the top of **Appointments**.
 
 ## Connecting the WhatsApp Business Platform (Cloud API)
 
-You need a Meta Business account and a phone number for the API. A number used with the Cloud API **cannot also be used in the normal WhatsApp or WhatsApp Business app**. Use a new number, or move the clinic number over knowing the phone app stops working for it.
+You need a Meta Business account and a phone number for the API. Connected directly (as below), a number used with the Cloud API **cannot also be used in the WhatsApp or WhatsApp Business app**: use a new number, or move the clinic number over knowing the phone app stops working for it.
+
+To keep **0788 333 111 in the WhatsApp Business app** and send from it automatically too, Meta's *coexistence* is needed. It is set up only through a WhatsApp partner (a Solution Partner or Tech Provider, for example 360dialog), using their sign-up flow; chats then show in both the app and the website. Groups are not synced, and broadcast lists and disappearing messages stop working on that number. The partner's API address and key replace the Graph API values below.
 
 1. **Create the app.** Go to developers.facebook.com → My Apps → Create app → choose **Business** → add the **WhatsApp** product, and link your Meta Business account.
 2. **Add the number.** In WhatsApp → API Setup, add and verify the clinic's number. Copy its **Phone number ID**.
@@ -33,6 +35,9 @@ You need a Meta Business account and a phone number for the API. A number used w
    **`deva_appointment_update`**
    > Hello {{1}}, we need to change your appointment with {{2}} on {{3}} at {{4}} (reference {{5}}). Please reply to this message or call us so we can find another time.
 
+   **`deva_visit_thank_you`** (sent once when staff mark the visit **Done**)
+   > Hello {{1}}, thank you for visiting Deva Medical Center and seeing {{2}} on {{3}} at {{4}} (reference {{5}}). We hope you are feeling better. If you have a minute, please share your experience in a Google review: https://g.page/r/CTIY1LnMuy5mEAE/review
+
    Meta usually approves Utility templates within minutes to a few hours.
 6. **Add the settings in DigitalOcean.** Go to App → `admin-service` → Settings → Environment Variables → Edit. Tick **Encrypt** for the first three.
    - `WHATSAPP_TOKEN`: the system-user token
@@ -44,6 +49,23 @@ You need a Meta Business account and a phone number for the API. A number used w
    - Verify token: the same text as `WHATSAPP_VERIFY_TOKEN`
    - Click **Verify and save**, then subscribe to the **messages** field.
 8. **Test it.** Book a time for yourself at devamc.com/book. You should get the WhatsApp message within seconds, and tapping **Confirm** should turn the booking green in the dashboard.
+
+## Connecting through 360dialog (keeps 0788 333 111 in the WhatsApp Business app)
+
+Requirements on the number: used in the **WhatsApp Business app** (version 2.24.17 or newer) for at least 7 days (30 recommended); not linked to the Meta Business Suite inbox or Business AI; marketing messages not turned on; the app must stay installed and be opened at least once every 13 days.
+
+1. **360dialog account.** Sign up at hub.360dialog.com, choose a plan (Regular is enough) and start **connect an existing WhatsApp Business app number** (coexistence). Sign in with the clinic's Facebook account when asked, pick or create the business portfolio, enter 0788 333 111 and scan the QR code with the WhatsApp Business app on the reception phone. Choose whether to share chat history (up to 180 days).
+2. **API key.** In the 360dialog hub, open the number and generate an **API key**. Copy it once; it is shown only then.
+3. **Templates.** Submit the five templates above (Utility, English) in the hub's template manager, with the same names and text.
+4. **DigitalOcean.** App → `admin-service` → Settings → Environment Variables, all encrypted:
+   - `WHATSAPP_360DIALOG_KEY` = the API key
+   - `WHATSAPP_VERIFY_TOKEN` = a long random text (at least 16 characters)
+   - `WHATSAPP_TEMPLATE_LANG` = `en`
+5. **Webhook** (replies, Confirm/Cancel buttons and read receipts): once, call
+   `POST https://waba-v2.360dialog.io/v1/configs/webhook` with header `D360-API-KEY: <key>` and body
+   `{"url": "https://devamc.com/api/whatsapp/webhook?key=<WHATSAPP_VERIFY_TOKEN>"}`.
+6. **Contacts.** In Settings → Booking notifications, the reception WhatsApp is the number that gets a "New booking" alert. 0788 333 111 cannot alert itself: leave it empty, or use a receptionist's own number. Every message sent to patients also appears in the WhatsApp Business app on 0788 333 111.
+7. Make a test booking with your own phone.
 
 ## Notes
 

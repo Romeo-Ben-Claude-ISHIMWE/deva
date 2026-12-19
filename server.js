@@ -766,6 +766,15 @@ route('PATCH', /^\/api\/appointments\/([\w-]+)$/, { permission: 'appointments' }
       updated = await updateAppointment(updated.file, updated.id, `WhatsApp ${entry.status} ${updated.reference || updated.id}`, (a) => { a.messages = [...(a.messages || []), entry]; });
     }
   }
+  // Marking the visit Done also sends one WhatsApp thank-you with the review link, when WhatsApp is connected.
+  if (body.status === 'completed' && !body.notify && whatsapp.isConfigured(waConfig) && updated.whatsappOk && !(updated.messages || []).some((m) => m.kind === 'thanks' && m.status !== 'failed')) {
+    const result = await notifyPatient(updated, 'thanks');
+    if (result.entry) {
+      result.entry.by = by;
+      if (result.entry.status === 'failed') warning = `WhatsApp could not send the thank-you message: ${result.entry.error}`;
+      updated = await updateAppointment(updated.file, updated.id, `WhatsApp thanks ${result.entry.status} ${updated.reference || updated.id}`, (a) => { a.messages = [...(a.messages || []), result.entry]; });
+    }
+  }
   kickSync(); // moves and cancellations reach the calendar; emails go out
   json(res, 200, { ok: true, appointment: updated, manualUrl, warning });
 });
@@ -779,18 +788,18 @@ route('GET', '/api/whatsapp/webhook', { public: true }, async (req, res, { url }
 });
 
 const STATUS_ORDER = { manual: 0, sent: 1, delivered: 2, read: 3, failed: 4 };
-route('POST', '/api/whatsapp/webhook', { public: true, raw: true }, async (req, res, { raw }) => {
-  if (!whatsapp.verifySignature(waConfig, raw, req.headers['x-hub-signature-256'])) throw new HttpError(401, 'Bad signature.');
+route('POST', '/api/whatsapp/webhook', { public: true, raw: true }, async (req, res, { raw, url }) => {
+  if (!whatsapp.verifySignature(waConfig, raw, req.headers['x-hub-signature-256']) && !whatsapp.verifyKey(waConfig, url.searchParams.get('key'))) throw new HttpError(401, 'Bad signature.');
   let body;
   try { body = JSON.parse(raw.toString('utf8')); } catch { throw new HttpError(400, 'Invalid JSON.'); }
   const { statuses, replies } = whatsapp.parseWebhook(body);
-  try {
-    if (statuses.length || replies.length) await applyWebhook(statuses, replies);
-  } catch (error) {
-    console.error('WhatsApp webhook', error); // Meta retries on non-200, which would only repeat the error.
-  }
+  // Answer at once (360dialog expects a reply within 80 ms), then save. Errors are logged, not retried.
   json(res, 200, { ok: true });
+  if (statuses.length || replies.length) {
+    webhookWork = webhookWork.then(() => applyWebhook(statuses, replies)).catch((error) => console.error('WhatsApp webhook', error));
+  }
 });
+let webhookWork = Promise.resolve();
 
 async function applyWebhook(statuses, replies) {
   const all = await recentAppointments();
