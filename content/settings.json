@@ -120,5 +120,10 @@
       "label": "Contact",
       "url": "/contact"
     }
-  ]
+  ],
+  "seasonalLogo": {
+    "image": "/assets/uploads/media-uploader/deva-logo-christmas.png",
+    "from": "2026-12-19",
+    "until": "2027-01-10"
+  }
 }

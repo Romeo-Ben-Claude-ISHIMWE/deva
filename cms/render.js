@@ -65,11 +65,22 @@ function menu(items, currentUrl) {
   }).join('');
 }
 
+// A holiday logo (e.g. with a Santa hat) replaces the normal one from one date to another, Kigali time.
+// The build picks the logo for its own day; the page script switches it if a visitor comes later.
+function logoImg(s, cls) {
+  const sl = s.seasonalLogo || {};
+  const on = sl.image && sl.from && sl.until;
+  const today = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
+  const src = on && today >= sl.from && today <= sl.until ? sl.image : s.logo;
+  const data = on ? ` data-logo="${esc(href(s.logo))}" data-season-logo="${esc(href(sl.image))}" data-season-from="${esc(sl.from)}" data-season-until="${esc(sl.until)}"` : '';
+  return `<img alt="${esc(s.siteName)}"${cls ? ` class="${cls}"` : ''} src="${href(src)}"${data}/>`;
+}
+
 function header(s, isHome, currentUrl) {
   const cls = isHome ? 'header-style-03 header-variant-10' : 'header-style-01 navbar-variant-01';
   const items = menu(s.menu, currentUrl);
   return `<div class="${cls}"><nav class="navbar navbar-area navbar-expand-lg${isHome ? '' : ' nav-style-01'}"><div class="container nav-container">
-<div class="responsive-mobile-menu"><div class="logo-wrapper"><a class="logo" href="/"><img alt="${esc(s.siteName)}" src="${href(s.logo)}"/></a></div>
+<div class="responsive-mobile-menu"><div class="logo-wrapper"><a class="logo" href="/">${logoImg(s)}</a></div>
 <button aria-expanded="false" aria-label="Toggle navigation" class="navbar-toggler" data-target="#bizcoxx_main_menu" data-toggle="collapse" type="button"><span class="navbar-toggler-icon"></span></button></div>
 <div class="collapse navbar-collapse" id="bizcoxx_main_menu">${isHome ? `<ul class="navbar-nav" style="font-size:40px;">${items}</ul>` : `<ul class="navbar-nav"><span style="font-size:30px;">${items}</span></ul>`}</div>
 <div class="nav-right-content"><div class="icon-part"><ul></ul></div></div>
@@ -95,7 +106,7 @@ const reviewUrl = (s) => s.reviewUrl || 'https://g.page/r/CTIY1LnMuy5mEAE/review
 function footer(s, posts, year) {
   const social = (s.social || []).filter((x) => x.url).map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(SOCIAL_NAMES[x.network] || x.network)}</a></li>`).join('');
   return `<footer class="footer-area home-variant-10"><div class="footer-top padding-top-90 padding-bottom-65"><div class="container"><div class="row">
-<div class="col-lg-3 col-md-6"><div class="footer-widget widget"><div class="about_us_widget style-01"><img alt="${esc(s.siteName)}" class="footer-logo" src="${href(s.logo)}"/><p>${esc(s.footerAbout)}</p></div></div></div>
+<div class="col-lg-3 col-md-6"><div class="footer-widget widget"><div class="about_us_widget style-01">${logoImg(s, 'footer-logo')}<p>${esc(s.footerAbout)}</p></div></div></div>
 <div class="col-lg-3 col-md-6"><div class="footer-widget widget"><h4 class="widget-title style-01">Recent Posts</h4><ul class="recent_post_item">${recentPostItems(posts, 2)}</ul></div></div>
 <div class="col-lg-3 col-md-6"><div class="footer-widget widget"><div class="sidebars-single-content"><h4 class="widget-title">Contact info</h4><ul class="contact_info_list">
 <li class="single-info-item"><div class="icon"><i class="fa fa-home"></i></div><div class="details">${esc((s.addressLines || []).join(' '))}</div></li>

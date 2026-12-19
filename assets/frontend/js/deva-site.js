@@ -394,3 +394,14 @@
     try { window.gtag('event', kind === 'review_link' ? 'review_click' : 'contact', { method: kind }); } catch (err) {}
   }, true);
 })();
+
+/* Holiday logo: show it only between its dates (Kigali time), whenever the page was built. */
+(function () {
+  var today = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
+  var imgs = document.querySelectorAll('img[data-season-logo]');
+  for (var i = 0; i < imgs.length; i++) {
+    var im = imgs[i], on = today >= im.getAttribute('data-season-from') && today <= im.getAttribute('data-season-until');
+    var want = on ? im.getAttribute('data-season-logo') : im.getAttribute('data-logo');
+    if (want && im.getAttribute('src') !== want) im.setAttribute('src', want);
+  }
+})();
