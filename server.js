@@ -609,6 +609,10 @@ route('POST', '/api/appointments', { public: true, limit: 16 * 1024 }, async (re
   let row = (doctorsData.schedule || []).find((r) => r.id === body.scheduleId);
   if (!row && body.doctorId) row = (doctorsData.schedule || []).find((r) => String(r.doctorId) === String(body.doctorId));
   const doctor = (doctorsData.doctors || []).find((d) => (row && d.id === row.doctorId) || String(d.id) === String(body.doctorId));
+  const closedRows = (doctorsData.schedule || []).filter((r) => r.online === false);
+  if ((row && row.online === false) || (doctor && closedRows.some((r) => r.doctorId === doctor.id))) {
+    throw new HttpError(400, `Online booking is not available for ${row ? row.doctor : doctor.name}. Please call us on ${settings.phone || '0788 333 111'}.`);
+  }
   const date = /^\d{4}-\d{2}-\d{2}$/.test(body.date || body.preferredDate || '') ? (body.date || body.preferredDate) : '';
   const time = /^\d{2}:\d{2}$/.test(body.time || '') ? body.time : '';
   if (date && date < today) throw new HttpError(400, 'Please choose today or a later date.');

@@ -393,7 +393,9 @@ ${sp ? `<p class="margin-top-20"><a href="${href(specialtyUrl(sp))}">More in ${e
 <div class="row margin-top-60">
 <div class="col-lg-7">${d.bio ? `<div class="description-wrap"><h3 class="title">About ${esc(d.name)}</h3>${d.bio}</div>` : ''}
 ${rows.length ? `<h3 class="title margin-top-40">Availability</h3>${scheduleBlock(ctx, rows, 'doctor')}` : ''}</div>
-<div class="col-lg-5"><div class="right-content-wrap deva-form-card deva-book-card">${rows.length && (ctx.settings.booking || {}).enabled !== false
+<div class="col-lg-5"><div class="right-content-wrap deva-form-card deva-book-card">${rows.length && rows.every((r) => r.online === false)
+  ? `<h3 class="title">Book with ${esc(d.name)}</h3><p>Appointments with ${esc(d.name)} are booked by phone.</p><div class="btn-wrapper"><a class="boxed-btn lawyer-page" href="${telHref(d.bookingPhone || ctx.settings.phone)}">Call ${esc(d.bookingPhone || ctx.settings.phone)}</a></div>`
+  : rows.length && rows.some((r) => r.online !== false) && (ctx.settings.booking || {}).enabled !== false
   ? `<h3 class="title">Book with ${esc(d.name)}</h3><p>Pick a free day and time online. Our team will confirm your appointment.</p><div class="btn-wrapper"><a class="boxed-btn lawyer-page" href="/book?doctor=${d.id}">See free times &amp; book</a></div><p class="deva-book-alt">Prefer to talk? Call <a href="${telHref(d.bookingPhone || ctx.settings.phone)}">${esc(d.bookingPhone || ctx.settings.phone)}</a></p>`
   : appointmentForm(ctx, { title: `Book with ${d.name}`, doctorId: d.id })}</div></div>
 </div>
@@ -466,7 +468,7 @@ function renderBook(ctx) {
   const s = ctx.settings;
   const bk = s.booking || {};
   const photoOf = (row) => { const d = ctx.allDoctors.find((x) => x.id === row.doctorId); return d ? d.photo : ''; };
-  const rows = ctx.schedule.filter((r) => sched.DAY_KEYS.some((k) => sched.toWeek(r)[k].length) || ctx.exceptions.some((e) => e.scheduleId === r.id && e.kind === 'hours'));
+  const rows = ctx.schedule.filter((r) => r.online !== false && (sched.DAY_KEYS.some((k) => sched.toWeek(r)[k].length) || ctx.exceptions.some((e) => e.scheduleId === r.id && e.kind === 'hours')));
   const data = rows.map((r) => {
     const d = ctx.allDoctors.find((x) => x.id === r.doctorId);
     return { scheduleId: r.id, doctor: r.doctor, speciality: r.speciality, doctorId: r.doctorId, photo: photoOf(r), designation: d ? d.designation : '', profile: d && d.published !== false ? doctorUrl(d) : '' };
