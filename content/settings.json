@@ -4,6 +4,12 @@
   "logo": "/assets/uploads/media-uploader/deva-11753282247.png",
   "favicon": "/assets/uploads/media-uploader/heading1753627291.png",
   "breadcrumbImage": "/assets/uploads/media-uploader/page-banner-consultation1797496228.jpg",
+  "holidayLogo": {
+    "image": "/assets/uploads/media-uploader/deva-logo-christmas.png",
+    "imageRetina": "/assets/uploads/media-uploader/deva-logo-christmas@2x.png",
+    "from": "2026-12-19",
+    "until": "2027-01-10"
+  },
   "phone": "+250 788 333 111",
   "otherPhone": "+250 788 333 555",
   "whatsapp": "250788333111",
