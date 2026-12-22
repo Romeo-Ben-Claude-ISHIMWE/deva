@@ -405,3 +405,82 @@
     if (want && im.getAttribute('src') !== want) im.setAttribute('src', want);
   }
 })();
+
+/* Announcement bar: slides through the messages that are on today (Kigali time). Pauses on hover and focus,
+   has a pause button, and stays still for visitors who ask for reduced motion. Closing it hides it for the visit. */
+(function () {
+  var bar = document.querySelector('.deva-announce');
+  if (!bar) return;
+  var today = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
+  var all = Array.prototype.slice.call(bar.querySelectorAll('.deva-announce-item'));
+  var items = all.filter(function (it) {
+    var from = it.getAttribute('data-from'), until = it.getAttribute('data-until');
+    var on = (!from || from <= today) && (!until || until >= today);
+    if (!on) it.parentNode.removeChild(it);
+    return on;
+  });
+  var key = 'deva-announce-closed:' + items.map(function (it) { return it.textContent; }).join('|').length + ':' + items.length;
+  var closed = false;
+  try { closed = window.sessionStorage.getItem(key) === '1'; } catch (e) {}
+  if (!items.length || closed) { bar.hidden = true; return; }
+  bar.hidden = false;
+  if (items.length === 1) bar.classList.add('single');
+  var i = Math.max(0, items.findIndex ? items.findIndex(function (it) { return it.hasAttribute('data-active'); }) : 0);
+  items.forEach(function (it, n) { if (n === i) it.setAttribute('data-active', ''); else it.removeAttribute('data-active'); it.setAttribute('aria-hidden', n === i ? 'false' : 'true'); });
+  bar.setAttribute('data-kind', items[i].getAttribute('data-kind'));
+
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  var seconds = Number(bar.getAttribute('data-interval')) || 6;
+  var paused = false, hovering = false, timer = null;
+  var pauseBtn = bar.querySelector('[data-a="pause"]');
+  var track = bar.querySelector('.deva-announce-track');
+
+  function show(n) {
+    var old = items[i];
+    i = (n + items.length) % items.length;
+    var next = items[i];
+    if (old === next) return;
+    old.classList.add('leaving'); old.removeAttribute('data-active'); old.setAttribute('aria-hidden', 'true');
+    setTimeout(function () { old.classList.remove('leaving'); }, 520);
+    next.setAttribute('data-active', ''); next.setAttribute('aria-hidden', 'false');
+    bar.setAttribute('data-kind', next.getAttribute('data-kind'));
+  }
+  function moving() { return items.length > 1 && !paused && !hovering && !(reduce && reduce.matches); }
+  function schedule() {
+    clearInterval(timer); timer = null;
+    // A message that changes by itself is not read out; one the visitor moves to with the arrows is.
+    track.setAttribute('aria-live', moving() ? 'off' : 'polite');
+    if (moving()) timer = setInterval(function () { show(i + 1); }, seconds * 1000);
+  }
+  function setPaused(p) {
+    paused = p;
+    if (pauseBtn) {
+      pauseBtn.setAttribute('aria-label', p ? 'Play messages' : 'Pause messages');
+      pauseBtn.innerHTML = p ? '<i class="fas fa-play" aria-hidden="true"></i>' : '<i class="fas fa-pause" aria-hidden="true"></i>';
+    }
+    schedule();
+  }
+  bar.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-a]') : null;
+    if (!b) return;
+    var a = b.getAttribute('data-a');
+    if (a === 'prev') show(i - 1);
+    else if (a === 'next') show(i + 1);
+    else if (a === 'pause') setPaused(!paused);
+    else if (a === 'close') {
+      bar.hidden = true; clearInterval(timer);
+      try { window.sessionStorage.setItem(key, '1'); } catch (err) {}
+    }
+    if (a === 'prev' || a === 'next') schedule();
+  });
+  bar.addEventListener('mouseenter', function () { hovering = true; schedule(); });
+  bar.addEventListener('mouseleave', function () { hovering = false; schedule(); });
+  bar.addEventListener('focusin', function () { hovering = true; schedule(); });
+  bar.addEventListener('focusout', function (e) { if (!bar.contains(e.relatedTarget)) { hovering = false; schedule(); } });
+  if (reduce && reduce.addEventListener) reduce.addEventListener('change', schedule);
+  bar.addEventListener('click', function (e) {
+    var link = e.target.closest ? e.target.closest('.deva-announce-link') : null;
+    if (link) { try { window.gtag('event', 'select_promotion', { promotion_name: (link.parentNode.textContent || '').trim().slice(0, 100) }); } catch (err) {} }
+  });
+  schedule();
+})();
