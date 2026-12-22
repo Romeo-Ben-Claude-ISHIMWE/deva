@@ -1193,15 +1193,43 @@
     };
 
     const replace = (updated) => { const i = res.appointments.findIndex((x) => x.id === updated.id); if (i >= 0) res.appointments[i] = updated; else res.appointments.push(updated); newCount = res.appointments.filter(needsAction).length; draw(); };
-    const act = (a, body, close) => guard(async () => {
-      const out = await api('PATCH', `/api/appointments/${encodeURIComponent(a.id)}`, { file: a.file, ...body });
-      replace(out.appointment);
-      if (out.manualUrl) { window.open(out.manualUrl, '_blank', 'noopener'); toast('WhatsApp opened with the message ready. Press send there.'); }
-      else if (out.warning) toast(out.warning, true);
-      else toast(body.notify || body.reply ? 'WhatsApp message sent.' : body.status === 'completed' ? (a.email ? 'Visit marked done. The patient gets a thank-you email with the review link.' : 'Visit marked done.') : 'Appointment updated.');
-      if (close) close();
-      openAppointment(out.appointment);
-    });
+    let acting = false;
+    const act = async (a, body, close) => {
+      if (acting) return; // a second click while saving would save twice
+      acting = true;
+      // Show at once that something is happening, and lock the buttons while it saves.
+      const clicked = document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null;
+      const locked = [...document.querySelectorAll('.modal-backdrop button, .visit-actions button')];
+      locked.forEach((b) => { b.disabled = true; });
+      const label = clicked ? clicked.innerHTML : '';
+      if (clicked) clicked.textContent = 'Saving…';
+      // In manual mode WhatsApp opens in a new tab. Open it now, inside the click, so the browser
+      // does not block it as a pop-up; it is pointed at the message once the server answers.
+      let win = null;
+      if ((body.notify || body.reply) && a.whatsappOk && res.whatsapp !== 'connected') {
+        win = window.open('', '_blank');
+        if (win) { try { win.opener = null; win.document.title = 'WhatsApp'; win.document.body.innerHTML = '<p style="font:16px sans-serif;padding:24px">Preparing the WhatsApp message…</p>'; } catch (e) { /* ignore */ } }
+      }
+      try {
+        const out = await guard(() => api('PATCH', `/api/appointments/${encodeURIComponent(a.id)}`, { file: a.file, ...body }));
+        if (!out) { if (win) win.close(); return; }
+        replace(out.appointment);
+        if (out.manualUrl) {
+          if (win) win.location.href = out.manualUrl; else window.open(out.manualUrl, '_blank', 'noopener');
+          toast('WhatsApp opened with the message ready. Press send there.');
+        } else {
+          if (win) win.close();
+          if (out.warning) toast(out.warning, true);
+          else toast(body.notify || body.reply ? 'WhatsApp message sent.' : body.status === 'completed' ? (a.email ? 'Visit marked done. The patient gets a thank-you email with the review link.' : 'Visit marked done.') : 'Appointment updated.');
+        }
+        if (close) close();
+        openAppointment(out.appointment);
+      } finally {
+        acting = false;
+        locked.forEach((b) => { if (b.isConnected) b.disabled = false; });
+        if (clicked && clicked.isConnected) clicked.innerHTML = label;
+      }
+    };
 
     const openAppointment = (a) => {
       document.querySelectorAll('.modal-backdrop').forEach((m) => m.remove());

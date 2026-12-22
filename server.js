@@ -677,11 +677,13 @@ const STATUSES = ['new', 'contacted', 'confirmed', 'reschedule', 'completed', 'c
 route('PATCH', /^\/api\/appointments\/([\w-]+)$/, { permission: 'appointments' }, async (req, res, { user, params, body }) => {
   let file = /^\d{4}-\d{2}$/.test(body.file || body.month || '') ? (body.file || body.month) : null;
   // Older copies of the dashboard may not send the month: find the booking by its id instead.
-  if (!file || !(await readAppointments(file)).some((a) => a.id === params[1])) {
+  // When the month is sent it is trusted (saves a GitHub read); a wrong one is caught below.
+  const findFile = async () => {
     const found = (await recentAppointments()).find((a) => a.id === params[1]);
     if (!found) throw new HttpError(404, 'Appointment not found. Reload the page (Ctrl + Shift + R) and try again.');
-    file = found.file;
-  }
+    return found.file;
+  };
+  if (!file) file = await findFile();
   if (body.status && !STATUSES.includes(body.status)) throw new HttpError(400, 'Unknown status.');
   if (body.notify && (!whatsapp.TEMPLATES[body.notify] || body.notify === 'staff')) throw new HttpError(400, 'Unknown message.');
   const by = user.name || user.username;
@@ -698,7 +700,8 @@ route('PATCH', /^\/api\/appointments\/([\w-]+)$/, { permission: 'appointments' }
   let move = null;
   if (body.date || body.time) {
     const { doctorsData, settings } = await bookingContext();
-    const current = (await readAppointments(file)).find((a) => a.id === params[1]);
+    let current = (await readAppointments(file)).find((a) => a.id === params[1]);
+    if (!current) { file = await findFile(); current = (await readAppointments(file)).find((a) => a.id === params[1]); }
     if (!current) throw new HttpError(404, 'Appointment not found.');
     const row = (doctorsData.schedule || []).find((r) => r.id === (body.scheduleId || current.scheduleId));
     if (!row || !/^\d{4}-\d{2}-\d{2}$/.test(body.date || '') || !/^\d{2}:\d{2}$/.test(body.time || '')) throw new HttpError(400, 'Choose a doctor, day and time.');
@@ -726,8 +729,34 @@ route('PATCH', /^\/api\/appointments\/([\w-]+)$/, { permission: 'appointments' }
       updated = { ...item, file: move.date.slice(0, 7) };
       return [{ path: fromPath, content: from }, { path: toPath, content: to }];
     });
-  } else {
-    updated = await updateAppointment(file, params[1], `Update appointment ${params[1]}`, (item) => {
+  }
+
+  // WhatsApp messages that staff send themselves (manual mode, or a reply outside the 24-hour window)
+  // are logged in the same save as the status change: one GitHub commit instead of two.
+  let manualUrl = null;
+  let warning = null;
+  let waHandled = false;
+  const waLive = whatsapp.isConfigured(waConfig);
+  const replyWindowOpen = (item) => Boolean(item.lastInboundAt) && Date.now() - Date.parse(item.lastInboundAt) < 24 * 3600 * 1000;
+  const logManualWhatsApp = (item) => {
+    manualUrl = null; warning = null; waHandled = false;
+    if (body.reply && !(waLive && replyWindowOpen(item))) {
+      const text = clean(body.reply, 2000);
+      item.messages = [...(item.messages || []), { at: new Date().toISOString(), dir: 'out', kind: 'text', text, status: 'manual', waId: '', by }];
+      manualUrl = `https://wa.me/${item.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+      if (waLive) warning = 'The patient has not written in the last 24 hours, so WhatsApp only allows template messages. Open WhatsApp to send this yourself, or use “Confirm” or “Ask to change”.';
+      waHandled = true;
+    } else if (body.notify && !body.reply && !waLive) {
+      if (!item.whatsappOk) { warning = 'The patient asked not to be contacted on WhatsApp.'; waHandled = true; return; }
+      const text = whatsapp.render(body.notify, whatsapp.templateValues(item, longDate));
+      item.messages = [...(item.messages || []), { at: new Date().toISOString(), dir: 'out', kind: body.notify, text, status: 'manual', waId: '', by }];
+      manualUrl = `https://wa.me/${item.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+      waHandled = true;
+    }
+  };
+
+  if (!(move && move.date.slice(0, 7) !== file)) {
+    const mutate = (item) => {
       if (move) {
         Object.assign(item, { scheduleId: move.row.id, doctorId: move.row.doctorId, doctorName: move.row.doctor, speciality: move.row.speciality, date: move.date, time: move.time, timeLabel: schedule.formatTime(move.time) });
         item.notes = [...(item.notes || []), { at: new Date().toISOString(), by, text: `Moved to ${move.date} ${move.time}` }];
@@ -736,13 +765,19 @@ route('PATCH', /^\/api\/appointments\/([\w-]+)$/, { permission: 'appointments' }
       if (body.note) item.notes = [...(item.notes || []), { at: new Date().toISOString(), by, text: clean(body.note, 1000) }];
       if (body.markRead) item.unread = false;
       queueEmail(item);
-    });
+      logManualWhatsApp(item);
+    };
+    try {
+      updated = await updateAppointment(file, params[1], `Update appointment ${params[1]}`, mutate);
+    } catch (error) {
+      if (!(error instanceof HttpError && error.status === 404) || !body.file) throw error;
+      file = await findFile();
+      updated = await updateAppointment(file, params[1], `Update appointment ${params[1]}`, mutate);
+    }
   }
 
-  // WhatsApp: a template (confirmed / update / booked again) or a free-text reply.
-  let manualUrl = null;
-  let warning = null;
-  if (body.notify || body.reply) {
+  // WhatsApp sent through the API (connected mode): sent first, then logged.
+  if ((body.notify || body.reply) && !waHandled) {
     let entry;
     if (body.reply) {
       const text = clean(body.reply, 2000);

@@ -272,3 +272,31 @@ test('a completed visit sends one thank-you email with the Google review link', 
   assert.match(m.subject, /^Thank you for visiting us/);
   assert.ok(m.text.includes(gmail.REVIEW_URL));
 });
+
+test('manual WhatsApp mode: confirm saves the status and the message log together and returns the wa.me link', async () => {
+  const api = client();
+  await api('POST', '/api/admin/login', { username: 'devamc', password: ownerPassword });
+  fake.busy = [];
+  // Sent from its own address, so the public booking rate limit used by the other tests does not apply.
+  const booked = await realFetch(`${base}/api/appointments`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.9.9.9' }, body: JSON.stringify({ name: 'Grace Uwera', phone: '0788 222 333', email: 'aline@example.com', message: 'Check-up' }) });
+  assert.equal(booked.status, 201);
+  const { reference } = await booked.json();
+  const appt = (await api('GET', '/api/appointments')).data.appointments.find((a) => a.reference === reference);
+  const out = await api('PATCH', `/api/appointments/${appt.id}`, { file: appt.file, status: 'confirmed', notify: 'confirmed', markRead: true });
+  assert.equal(out.status, 200);
+  assert.match(out.data.manualUrl, /^https:\/\/wa\.me\/250788222333\?text=/);
+  assert.equal(out.data.appointment.status, 'confirmed');
+  const logged = out.data.appointment.messages.filter((m) => m.kind === 'confirmed');
+  assert.equal(logged.length, 1);
+  assert.equal(logged[0].status, 'manual');
+  assert.ok(logged[0].by, 'records who sent it');
+  assert.ok(decodeURIComponent(out.data.manualUrl).includes(logged[0].text));
+  // A wrong month from an old dashboard tab still finds the booking.
+  const again = await api('PATCH', `/api/appointments/${appt.id}`, { file: '2020-01', note: 'Called the patient' });
+  assert.equal(again.status, 200);
+  assert.equal(again.data.appointment.notes.at(-1).text, 'Called the patient');
+  // A free-text reply in manual mode is logged once and opens WhatsApp.
+  const reply = await api('PATCH', `/api/appointments/${appt.id}`, { file: appt.file, reply: 'See you tomorrow' });
+  assert.match(decodeURIComponent(reply.data.manualUrl), /See you tomorrow/);
+  assert.equal(reply.data.appointment.messages.filter((m) => m.text === 'See you tomorrow').length, 1);
+});
