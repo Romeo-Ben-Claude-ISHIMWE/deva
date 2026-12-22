@@ -242,7 +242,9 @@
           }
         ],
         "sun": []
-      }
+      },
+      "online": true,
+      "bookUntil": ""
     },
     {
       "id": "s_4b6d7d58",
@@ -257,7 +259,9 @@
         "fri": [],
         "sat": [],
         "sun": []
-      }
+      },
+      "online": true,
+      "bookUntil": ""
     },
     {
       "id": "s_5f0d5b94",
@@ -298,7 +302,8 @@
         "sat": [],
         "sun": []
       },
-      "online": false
+      "online": false,
+      "bookUntil": ""
     },
     {
       "id": "s_a98e693f",
@@ -343,47 +348,9 @@
           }
         ],
         "sun": []
-      }
-    },
-    {
-      "id": "s_db111d52",
-      "speciality": "General Practitioner",
-      "doctor": "Dr.Gaspard NTAZINDA",
-      "doctorId": null,
-      "week": {
-        "mon": [
-          {
-            "start": "09:00",
-            "end": "18:00"
-          }
-        ],
-        "tue": [
-          {
-            "start": "09:00",
-            "end": "18:00"
-          }
-        ],
-        "wed": [
-          {
-            "start": "09:00",
-            "end": "18:00"
-          }
-        ],
-        "thu": [
-          {
-            "start": "09:00",
-            "end": "17:00"
-          }
-        ],
-        "fri": [
-          {
-            "start": "09:00",
-            "end": "18:00"
-          }
-        ],
-        "sat": [],
-        "sun": []
-      }
+      },
+      "online": true,
+      "bookUntil": ""
     },
     {
       "id": "s_70637ff6",
@@ -429,6 +396,7 @@
         ],
         "sun": []
       },
+      "online": true,
       "bookUntil": "16:00"
     },
     {
@@ -470,6 +438,7 @@
         ],
         "sun": []
       },
+      "online": true,
       "bookUntil": "16:00"
     },
     {
@@ -516,6 +485,7 @@
         ],
         "sun": []
       },
+      "online": true,
       "bookUntil": "16:00"
     },
     {
@@ -536,7 +506,9 @@
         "fri": [],
         "sat": [],
         "sun": []
-      }
+      },
+      "online": true,
+      "bookUntil": ""
     },
     {
       "id": "s_1d8d2e9e",
@@ -561,7 +533,9 @@
         "fri": [],
         "sat": [],
         "sun": []
-      }
+      },
+      "online": true,
+      "bookUntil": ""
     },
     {
       "id": "s_a113f6ed",
@@ -581,12 +555,14 @@
           }
         ],
         "sun": []
-      }
+      },
+      "online": true,
+      "bookUntil": ""
     }
   ],
   "exceptions": [
     {
-      "id": "x_1540675e",
+      "id": "x_fd45ed02",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-01",
       "to": "2026-12-01",
@@ -595,7 +571,7 @@
       "note": ""
     },
     {
-      "id": "x_b66a64a5",
+      "id": "x_5baa69e2",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-03",
       "to": "2026-12-03",
@@ -604,7 +580,7 @@
       "note": ""
     },
     {
-      "id": "x_c5a49219",
+      "id": "x_a8cfac2e",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-08",
       "to": "2026-12-08",
@@ -613,7 +589,7 @@
       "note": ""
     },
     {
-      "id": "x_aa8d4306",
+      "id": "x_2fc5ede6",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-10",
       "to": "2026-12-10",
@@ -622,7 +598,7 @@
       "note": ""
     },
     {
-      "id": "x_28c6bc48",
+      "id": "x_d9f92028",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-15",
       "to": "2026-12-15",
@@ -631,7 +607,7 @@
       "note": ""
     },
     {
-      "id": "x_f27ec44c",
+      "id": "x_65827770",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-17",
       "to": "2026-12-17",
@@ -640,7 +616,7 @@
       "note": ""
     },
     {
-      "id": "x_3b7c56e1",
+      "id": "x_a6ce9193",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-22",
       "to": "2026-12-22",
@@ -649,7 +625,7 @@
       "note": ""
     },
     {
-      "id": "x_13a29481",
+      "id": "x_62bdf0a1",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-24",
       "to": "2026-12-24",
@@ -658,7 +634,7 @@
       "note": ""
     },
     {
-      "id": "x_5f0643a1",
+      "id": "x_5d3dbbb9",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-29",
       "to": "2026-12-29",
@@ -667,7 +643,7 @@
       "note": ""
     },
     {
-      "id": "x_42c8f432",
+      "id": "x_ca564877",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-31",
       "to": "2026-12-31",
