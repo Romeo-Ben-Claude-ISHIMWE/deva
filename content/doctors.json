@@ -562,7 +562,7 @@
   ],
   "exceptions": [
     {
-      "id": "x_fd45ed02",
+      "id": "x_cf67d4d5",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-01",
       "to": "2026-12-01",
@@ -571,7 +571,7 @@
       "note": ""
     },
     {
-      "id": "x_5baa69e2",
+      "id": "x_c4c2442a",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-03",
       "to": "2026-12-03",
@@ -580,7 +580,7 @@
       "note": ""
     },
     {
-      "id": "x_a8cfac2e",
+      "id": "x_725cf570",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-08",
       "to": "2026-12-08",
@@ -589,7 +589,7 @@
       "note": ""
     },
     {
-      "id": "x_2fc5ede6",
+      "id": "x_e384b3dc",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-10",
       "to": "2026-12-10",
@@ -598,7 +598,7 @@
       "note": ""
     },
     {
-      "id": "x_d9f92028",
+      "id": "x_4bd9e968",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-15",
       "to": "2026-12-15",
@@ -607,7 +607,7 @@
       "note": ""
     },
     {
-      "id": "x_65827770",
+      "id": "x_d6bef8de",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-17",
       "to": "2026-12-17",
@@ -616,7 +616,7 @@
       "note": ""
     },
     {
-      "id": "x_a6ce9193",
+      "id": "x_464fd5bc",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-22",
       "to": "2026-12-22",
@@ -625,7 +625,16 @@
       "note": ""
     },
     {
-      "id": "x_62bdf0a1",
+      "id": "x_0aabcf3a",
+      "scheduleId": "s_0efa73a6",
+      "from": "2026-12-23",
+      "to": "2026-12-23",
+      "kind": "off",
+      "slots": [],
+      "note": "Day off"
+    },
+    {
+      "id": "x_5d19e37f",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-24",
       "to": "2026-12-24",
@@ -634,7 +643,7 @@
       "note": ""
     },
     {
-      "id": "x_5d3dbbb9",
+      "id": "x_2dd356e7",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-29",
       "to": "2026-12-29",
@@ -643,7 +652,7 @@
       "note": ""
     },
     {
-      "id": "x_ca564877",
+      "id": "x_e5481abc",
       "scheduleId": "s_1d8d2e9e",
       "from": "2026-12-31",
       "to": "2026-12-31",
