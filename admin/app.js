@@ -1154,7 +1154,7 @@
     if (c.removed) return 'Removed from the calendar (cancelled).';
     return [c.link ? h('a', { href: c.link, target: '_blank', rel: 'noopener' }, 'In Google Calendar') : 'In Google Calendar', c.doctorReply ? ` · ${DOCTOR_REPLY[c.doctorReply] || c.doctorReply}` : ''];
   };
-  const OUT_WHAT = { 'patient:booked': 'Booking details to patient', 'patient:confirmed': 'Confirmation to patient', 'patient:moved': 'New time to patient', 'reception:new': 'New booking to reception', 'reception:cancelled': 'Cancellation to reception', 'doctor:new': 'New booking to doctor' };
+  const OUT_WHAT = { 'patient:booked': 'Booking details to patient', 'patient:confirmed': 'Confirmation to patient', 'patient:moved': 'New time to patient', 'patient:reminder': 'Reminder to patient (day before)', 'patient:thanks': 'Thank-you to patient', 'reception:new': 'New booking to reception', 'reception:cancelled': 'Cancellation to reception', 'doctor:new': 'New booking to doctor' };
   const outboxLabel = (o) => `${o.channel === 'whatsapp' ? 'WhatsApp: ' : ''}${OUT_WHAT[`${o.to}:${o.kind}`] || `${o.kind} to ${o.to}`}: ${o.status === 'sent' ? `sent ${fmtDateTime(o.sentAt)}` : o.status === 'pending' ? (o.error ? `waiting (${o.error})` : 'waiting') : `${o.status}${o.error ? ` (${o.error})` : ''}`}`;
   const needsAction = (a) => a.status === 'new' || a.status === 'reschedule' || a.unread;
   const canFinish = (a, todayIso) => !!a.date && a.date <= todayIso && !['completed', 'cancelled', 'no-show'].includes(a.status);

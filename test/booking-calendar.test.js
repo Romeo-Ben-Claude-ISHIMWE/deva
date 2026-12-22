@@ -300,3 +300,34 @@ test('manual WhatsApp mode: confirm saves the status and the message log togethe
   assert.match(decodeURIComponent(reply.data.manualUrl), /See you tomorrow/);
   assert.equal(reply.data.appointment.messages.filter((m) => m.text === 'See you tomorrow').length, 1);
 });
+
+test('the day before, from 16:00 Kigali time, the patient gets one reminder email', async () => {
+  const sched = require('../cms/schedule');
+  const api = client();
+  await api('POST', '/api/admin/login', { username: 'devamc', password: ownerPassword });
+  const today = sched.todayInClinic();
+  const visit = sched.addDays(today, 2);
+  const booked = await realFetch(`${base}/api/appointments`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.9.9.10' }, body: JSON.stringify({ name: 'Claudine Ingabire', phone: '0788 444 555', email: 'claudine@example.com', preferredDate: visit, message: 'Check-up' }) });
+  assert.equal(booked.status, 201);
+  const { reference } = await booked.json();
+  await syncBookings(); // booking emails go out now
+  const reminders = () => mails().filter((m) => m.includes('claudine@example.com') && /Reminder/.test(decodeSubject(m)));
+  const at = (iso, hhmm) => new Date(`${iso}T${hhmm}:00+02:00`);
+  const dayBefore = sched.addDays(today, 1);
+  await syncBookings({ now: at(dayBefore, '15:30') });
+  assert.equal(reminders().length, 0, 'not before 16:00');
+  await syncBookings({ now: at(dayBefore, '16:05') });
+  assert.equal(reminders().length, 1);
+  assert.match(decodeSubject(reminders()[0]), /Reminder: your appointment is tomorrow/);
+  await syncBookings({ now: at(dayBefore, '18:00') });
+  assert.equal(reminders().length, 1, 'only once');
+  const appt = (await api('GET', '/api/appointments')).data.appointments.find((a) => a.reference === reference);
+  assert.equal(appt.outbox.filter((o) => o.kind === 'reminder' && o.status === 'sent').length, 1);
+  // A cancelled booking gets no reminder.
+  const other = await realFetch(`${base}/api/appointments`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.9.9.11' }, body: JSON.stringify({ name: 'Eric Habimana', phone: '0788 666 777', email: 'eric@example.com', preferredDate: visit }) });
+  const ref2 = (await other.json()).reference;
+  const appt2 = (await api('GET', '/api/appointments')).data.appointments.find((a) => a.reference === ref2);
+  await api('PATCH', `/api/appointments/${appt2.id}`, { file: appt2.file, status: 'cancelled' });
+  await syncBookings({ now: at(dayBefore, '17:00') });
+  assert.equal(mails().filter((m) => m.includes('eric@example.com') && /Reminder/.test(decodeSubject(m))).length, 0);
+});

@@ -922,6 +922,18 @@ const doctorCalendar = (c) => (c && (c.calendarId || c.email)) || '';
 const googleToken = (s, fetchImpl) => google.accessToken(googleConfig, google.decrypt(config.sessionSecret, s.connection.refreshToken), fetchImpl);
 const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 const whenText = (a) => `${longDate(a.date)}${a.timeLabel ? ` at ${a.timeLabel}` : ''}`;
+// The hour of the day in Kigali (0–23).
+const clinicHour = (now) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: schedule.CLINIC_TIME_ZONE, hour: '2-digit', hourCycle: 'h23' }).format(now));
+// Reminder emails go out from 16:00 Kigali time the day before, for bookings still on (new, contacted or
+// confirmed) that have an email, once per booking. Not for bookings made today: those just got their details.
+const REMINDER_FROM_HOUR = 16;
+const REMINDER_STATUSES = new Set(['new', 'contacted', 'confirmed']);
+function reminderWanted(a, { gmail: gmailOn, today, hour }) {
+  if (!gmailOn || !a.email || !a.date || hour < REMINDER_FROM_HOUR) return false;
+  if (a.date !== schedule.addDays(today, 1) || !REMINDER_STATUSES.has(a.status)) return false;
+  if ((a.outbox || []).some((o) => o.kind === 'reminder')) return false;
+  return schedule.todayInClinic(new Date(a.createdAt)) < today;
+}
 const outboxItem = (channel, to, kind) => ({ id: crypto.randomBytes(4).toString('hex'), channel, to, kind, status: 'pending', at: new Date().toISOString() });
 
 // Busy times on a doctor's own Google Calendar (they share free/busy with the clinic account),
@@ -1097,7 +1109,8 @@ async function syncOnce(fetchImpl, now) {
   const today = schedule.todayInClinic(now);
   const pendingOut = (a) => (a.outbox || []).some((o) => o.status === 'pending');
   const calendarDue = (a) => feats.calendar && a.time && a.scheduleId && a.date >= today && (!booking.RELEASED.has(a.status) || (a.calendar && a.calendar.eventId && !a.calendar.removed));
-  if (!all.some((a) => pendingOut(a) || calendarDue(a))) return out;
+  const reminderDue = (a) => reminderWanted(a, { gmail: feats.gmail, today, hour: clinicHour(now) });
+  if (!all.some((a) => pendingOut(a) || calendarDue(a) || reminderDue(a))) return out;
 
   const [{ settings }, contacts] = await Promise.all([bookingContext(), bookingContacts()]);
   const defaultCalendarId = bookingCalendarId(s);
@@ -1147,8 +1160,16 @@ async function syncOnce(fetchImpl, now) {
       }
     }
 
-    // 2. Emails and staff WhatsApp messages waiting in the booking's outbox.
-    for (const item of a.outbox || []) {
+    // 2. The evening before the visit, one reminder email (sent with the outbox below).
+    let outbox = a.outbox || [];
+    if (reminderDue(a)) {
+      const item = { ...outboxItem('email', 'patient', 'reminder'), at: now.toISOString() };
+      outbox = [...outbox, item];
+      change(a, (x) => { if (!(x.outbox || []).some((o) => o.kind === 'reminder')) x.outbox = [...(x.outbox || []), { ...item }]; });
+    }
+
+    // 3. Emails and staff WhatsApp messages waiting in the booking's outbox.
+    for (const item of outbox) {
       if (item.status !== 'pending') continue;
       if (item.nextTryAt && Date.parse(item.nextTryAt) > now.getTime()) continue;
       const expired = Date.parse(item.at) < now.getTime() - 3 * 86400000 || (a.date && a.date < today);
@@ -1186,7 +1207,7 @@ async function syncOnce(fetchImpl, now) {
     }
   }
 
-  // 3. Whether each doctor accepted the invitation, at most every ten minutes.
+  // 4. Whether each doctor accepted the invitation, at most every ten minutes.
   if (feats.calendar && !calendarBlocked && now.getTime() - lastReplyCheck > 10 * 60000 && all.some((a) => a.calendar && a.calendar.eventId && !a.calendar.removed && a.date >= today)) {
     lastReplyCheck = now.getTime();
     try {
