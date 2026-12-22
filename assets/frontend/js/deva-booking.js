@@ -41,7 +41,11 @@
     '.deva-done{background:#f0faf3;border:1px solid #bfe5cc;border-radius:10px;padding:26px}.deva-done h3{color:#1f7a42}' +
     '.deva-ref{font-size:28px;font-weight:800;letter-spacing:.08em;color:#1b2a38;background:#fff;border:2px dashed #2da658;border-radius:8px;display:inline-block;padding:6px 16px;margin:6px 0 14px}' +
     '.deva-wa{display:flex;gap:10px;align-items:flex-start;background:#fff;border-radius:8px;padding:12px;margin-top:14px}.deva-wa i{color:#25d366;font-size:26px}' +
-    '.deva-muted{color:#6b7885}.deva-empty{padding:18px;background:#f5f8fb;border-radius:8px}';
+    '.deva-muted{color:#6b7885}.deva-empty{padding:18px;background:#f5f8fb;border-radius:8px}' +
+    '.deva-dayb.alt small{color:#065cb6}' +
+    '.deva-alts{margin-top:16px;padding:16px;border-radius:8px;background:#eef5fc;border:1px solid #cfe0f2}' +
+    '.deva-alts h4{margin:0 0 10px;font-size:16px;color:#1b2a38;text-transform:none;letter-spacing:0}' +
+    '.deva-alts .deva-doc{margin-top:8px}.deva-alts .deva-doc em{font-style:normal;color:#1f7a42;font-weight:700;font-size:13px;display:block}';
   var style = document.createElement('style');
   style.textContent = css;
   document.head.appendChild(style);
@@ -52,7 +56,57 @@
   var data;
   try { data = JSON.parse(dataEl.textContent); } catch (e) { return; }
 
-  var state = { step: 1, speciality: '', doctor: null, days: null, date: '', time: '', loading: false, error: '' };
+  var state = { step: 1, speciality: '', doctor: null, days: null, date: '', time: '', loading: false, error: '', alt: {} };
+
+  // Doctors of the same kind, offered when the chosen one is off or full. The speciality names differ a little
+  // between doctors ("Gynecology - Obstetrics", "Gynecology-Obstetrics"), so they are grouped by key words.
+  function group(s) {
+    s = String(s || '').toLowerCase();
+    if (/gyn|obst/.test(s)) return 'gyn';
+    if (/dent|orthodon/.test(s)) return 'dent';
+    if (/pa?ediatr/.test(s)) return 'peds';
+    if (/internal|internist|pulmon/.test(s)) return 'int';
+    if (/general/.test(s)) return 'gp';
+    return s;
+  }
+  function peers(d) {
+    var g = group(d.speciality);
+    return g ? data.doctors.filter(function (x) { return x.scheduleId !== d.scheduleId && group(x.speciality) === g; }) : [];
+  }
+  function loadPeers(d) {
+    state.alt = {};
+    peers(d).forEach(function (x) {
+      fetch('/api/availability?scheduleId=' + encodeURIComponent(x.scheduleId), { headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (b) {
+          if (!b || !state.doctor || state.doctor.scheduleId !== d.scheduleId) return; // the patient picked someone else meanwhile
+          state.alt[x.scheduleId] = { doc: x, days: b.days || [] };
+          if (state.step === 2 || state.step === 3) render();
+        })
+        .catch(function () {});
+    });
+  }
+  // Other doctors with free times on one day, most free times first.
+  function altsOn(date) {
+    return Object.keys(state.alt).map(function (k) {
+      var a = state.alt[k];
+      return { doc: a.doc, day: a.days.filter(function (z) { return z.date === date; })[0] };
+    }).filter(function (a) { return a.day && a.day.slots.length; })
+      .sort(function (a, b) { return b.day.slots.length - a.day.slots.length; });
+  }
+  // Each other doctor's next free day, soonest first.
+  function altsNext() {
+    return Object.keys(state.alt).map(function (k) {
+      var a = state.alt[k];
+      return { doc: a.doc, day: a.days.filter(function (z) { return z.slots.length; })[0] };
+    }).filter(function (a) { return a.day; })
+      .sort(function (a, b) { return a.day.date < b.day.date ? -1 : 1; });
+  }
+  function altButton(a, label) {
+    return el('button', { type: 'button', class: 'deva-doc', onclick: function () { pickDoctor(a.doc, a.day.date); } },
+      a.doc.photo ? el('img', { src: a.doc.photo, alt: '', loading: 'lazy' }) : el('span', { class: 'ph' }),
+      el('span', {}, el('strong', { text: a.doc.doctor }), el('span', { text: a.doc.speciality }), el('em', { text: label })));
+  }
 
   // ---------------------------------------------------------------- helpers
   function el(tag, attrs) {
@@ -119,6 +173,7 @@
     state.doctor = d; state.date = ''; state.time = ''; state.days = null;
     go(keepDate ? 3 : 2);
     state.loading = true; render();
+    loadPeers(d);
     fetch('/api/availability?scheduleId=' + encodeURIComponent(d.scheduleId), { headers: { Accept: 'application/json' } })
       .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, b: b }; }); })
       .then(function (r) {
@@ -141,13 +196,16 @@
     var days = state.days || [];
     var open = days.filter(function (x) { return x.slots.length; });
     if (!open.length) {
+      var next = altsNext();
       return el('div', {}, back, el('h3', { text: 'No free times online' }),
-        el('p', { class: 'deva-empty' }, state.doctor.doctor + ' has no free times in the coming weeks. Please call ', el('a', { href: 'tel:' + String(data.phone).replace(/[^\d+]/g, '') }, data.phone), ' and we will help you.'));
+        el('p', { class: 'deva-empty' }, state.doctor.doctor + ' has no free times in the coming weeks. Please call ', el('a', { href: 'tel:' + String(data.phone).replace(/[^\d+]/g, '') }, data.phone), ' and we will help you.'),
+        next.length ? el('div', { class: 'deva-alts' }, el('h4', { text: 'Or book another doctor of the same speciality' }),
+          next.map(function (a) { return altButton(a, 'Next free: ' + fmt(a.day.date, { weekday: 'long', day: 'numeric', month: 'long' })); })) : null);
     }
     var day = days.filter(function (x) { return x.date === state.date; })[0];
     var groups = [['Morning', '00:00', '12:00'], ['Afternoon', '12:00', '17:00'], ['Evening', '17:00', '24:00']];
     var times = el('div', { class: 'deva-times' });
-    if (day) {
+    if (day && day.slots.length) {
       times.appendChild(el('h3', { text: 'Choose a time on ' + fmt(day.date, { weekday: 'long', day: 'numeric', month: 'long' }) }));
       groups.forEach(function (g) {
         var slots = day.slots.filter(function (t) { return t >= g[1] && t < g[2]; });
@@ -157,14 +215,27 @@
           return el('button', { type: 'button', class: 'deva-timeb', 'aria-pressed': String(state.time === t), onclick: function () { state.time = t; go(4); } }, time12(t));
         })));
       });
+    } else if (day) {
+      // A day this doctor is off or full: say so, and offer doctors of the same speciality who are free that day.
+      var others = altsOn(day.date);
+      var dayName = fmt(day.date, { weekday: 'long', day: 'numeric', month: 'long' });
+      times.appendChild(el('div', { class: 'deva-alts', role: 'status' },
+        el('h4', { text: state.doctor.doctor + ' is ' + (day.working ? 'fully booked' : 'not available') + ' on ' + dayName + (day.note && !day.working ? ' (' + day.note + ')' : '') + '.' }),
+        others.length ? [el('p', { style: 'margin:0', text: 'Free that day, same speciality:' })].concat(others.map(function (a) {
+          return altButton(a, a.day.slots.length + ' free time' + (a.day.slots.length === 1 ? '' : 's') + ' on ' + fmt(day.date, { weekday: 'short', day: 'numeric', month: 'short' }));
+        })) : el('p', { style: 'margin:0', text: 'Please choose another day.' })));
     }
     return el('div', {}, back,
       el('h3', { text: 'Choose a day' }),
       el('div', { class: 'deva-days-scroll', role: 'group', 'aria-label': 'Days' }, days.map(function (x) {
         var n = x.slots.length;
-        return el('button', { type: 'button', class: 'deva-dayb', disabled: !n, 'aria-pressed': String(state.date === x.date), 'aria-label': fmt(x.date, { weekday: 'long', day: 'numeric', month: 'long' }) + (n ? ', ' + n + ' free times' : ', ' + (x.note || 'not available')), onclick: function () { state.date = x.date; state.time = ''; state.step = 3; render(); } },
+        var alts = n ? 0 : altsOn(x.date).length; // off or full, but another doctor of the same speciality is free
+        var why = x.note || (x.working ? 'Full' : 'Off');
+        return el('button', { type: 'button', class: 'deva-dayb' + (alts ? ' alt' : ''), disabled: !n && !alts, 'aria-pressed': String(state.date === x.date),
+          'aria-label': fmt(x.date, { weekday: 'long', day: 'numeric', month: 'long' }) + (n ? ', ' + n + ' free times' : ', ' + why + (alts ? ', other doctors free' : '')),
+          onclick: function () { state.date = x.date; state.time = ''; state.step = 3; render(); } },
           el('b', { text: fmt(x.date, { weekday: 'short' }) }), el('big', { text: fmt(x.date, { day: 'numeric' }) }), el('b', { text: fmt(x.date, { month: 'short' }) }),
-          el('small', { text: n ? n + ' free' : (x.note || (x.working ? 'Full' : 'Off')) }));
+          el('small', { text: n ? n + ' free' : (alts ? 'Others free' : why) }));
       })),
       times);
   }
