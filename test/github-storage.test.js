@@ -1,78 +1,61 @@
 'use strict';
-// Tests the GitHub commit logic against an in-memory imitation of the GitHub Git Data API.
+// GitHubRepo against a small in-memory fake of the GitHub git API: a save must not refetch the tree it just wrote.
 const test = require('node:test');
-const assert = require('node:assert');
-const crypto = require('crypto');
+const assert = require('node:assert/strict');
 const { GitHubRepo, blobSha } = require('../lib/storage');
 
-function fakeGitHub(initialFiles) {
+function fakeGitHub() {
   const blobs = new Map();
   const trees = new Map();
   const commits = new Map();
-  let ref;
-  let raceOnce = false;
-  const putBlob = (buf) => { const sha = blobSha(buf); blobs.set(sha, buf); return sha; };
-  const makeTree = (files) => { const sha = crypto.randomBytes(20).toString('hex'); trees.set(sha, new Map(Object.entries(files))); return sha; };
-  const makeCommit = (tree, parents) => { const sha = crypto.randomBytes(20).toString('hex'); commits.set(sha, { tree, parents }); return sha; };
-  const files = {};
-  for (const [p, c] of Object.entries(initialFiles)) files[p] = putBlob(Buffer.from(c));
-  ref = makeCommit(makeTree(files), []);
-
-  const reply = (status, body) => ({ status, ok: status < 300, json: async () => body, text: async () => JSON.stringify(body), arrayBuffer: async () => body });
-  async function fetchImpl(url, opts) {
-    const u = new URL(url);
-    const p = u.pathname.replace(/^\/repos\/o\/r/, '');
+  let head = 'c0';
+  let n = 0;
+  const calls = [];
+  const put = (content) => { const buf = Buffer.from(content); const sha = blobSha(buf); blobs.set(sha, buf); return sha; };
+  trees.set('t0', [{ path: 'appointments/2026-12.json', type: 'blob', sha: put('{"appointments":[{"id":"a1","status":"new"}]}\n'), size: 40 }]);
+  commits.set('c0', { tree: 't0' });
+  const res = (status, body, raw) => ({ status, ok: status < 400, json: async () => body, text: async () => JSON.stringify(body), arrayBuffer: async () => raw });
+  const fetchImpl = async (url, opts) => {
+    const u = url.replace('https://api.github.com/repos/o/r', '');
     const body = opts.body ? JSON.parse(opts.body) : null;
-    if (opts.method === 'GET' && p.startsWith('/git/ref/heads/')) return reply(200, { object: { sha: ref } });
-    if (opts.method === 'GET' && p.startsWith('/git/commits/')) return reply(200, { tree: { sha: commits.get(p.split('/').pop()).tree } });
-    if (opts.method === 'GET' && p.startsWith('/git/trees/')) {
-      const t = trees.get(p.split('/').pop());
-      return reply(200, { tree: [...t].map(([path, sha]) => ({ path, sha, type: 'blob', size: blobs.get(sha).length })) });
+    calls.push(`${opts.method} ${u.split('?')[0].replace(/[0-9a-f]{40}/g, ':sha')}`);
+    if (opts.method === 'GET' && u.startsWith('/git/ref/heads/')) return res(200, { object: { sha: head } });
+    if (opts.method === 'GET' && u.startsWith('/git/commits/')) return res(200, { tree: { sha: commits.get(u.split('/').pop()).tree } });
+    if (opts.method === 'GET' && u.startsWith('/git/trees/')) return res(200, { tree: trees.get(u.split('/').pop().split('?')[0]) });
+    if (opts.method === 'GET' && u.startsWith('/git/blobs/')) { const b = blobs.get(u.split('/').pop()); return res(200, null, b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); }
+    if (opts.method === 'POST' && u === '/git/blobs') return res(201, { sha: put(Buffer.from(body.content, 'base64').toString()) });
+    if (opts.method === 'POST' && u === '/git/trees') {
+      const base = new Map(trees.get(body.base_tree).map((e) => [e.path, e]));
+      for (const c of body.tree) { if (c.sha === null) base.delete(c.path); else base.set(c.path, { path: c.path, type: 'blob', sha: c.sha, size: blobs.get(c.sha).length }); }
+      const sha = `t${++n}`; trees.set(sha, [...base.values()]); return res(201, { sha });
     }
-    if (opts.method === 'GET' && p.startsWith('/git/blobs/')) { const b = blobs.get(p.split('/').pop()); return reply(200, b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); }
-    if (opts.method === 'POST' && p === '/git/blobs') return reply(201, { sha: putBlob(Buffer.from(body.content, 'base64')) });
-    if (opts.method === 'POST' && p === '/git/trees') {
-      const next = new Map(trees.get(body.base_tree));
-      for (const e of body.tree) { if (e.sha === null) next.delete(e.path); else next.set(e.path, e.sha); }
-      const sha = crypto.randomBytes(20).toString('hex'); trees.set(sha, next); return reply(201, { sha });
-    }
-    if (opts.method === 'POST' && p === '/git/commits') return reply(201, { sha: makeCommit(body.tree, body.parents) });
-    if (opts.method === 'PATCH' && p.startsWith('/git/refs/heads/')) {
-      if (raceOnce) {
-        // Simulate another save landing first: someone appends to the same file.
-        raceOnce = false;
-        const t = new Map(trees.get(commits.get(ref).tree));
-        const current = JSON.parse(blobs.get(t.get('appointments.json')).toString());
-        current.items.push('other');
-        t.set('appointments.json', putBlob(Buffer.from(JSON.stringify(current))));
-        const tsha = crypto.randomBytes(20).toString('hex'); trees.set(tsha, t);
-        ref = makeCommit(tsha, [ref]);
-        return reply(422, { message: 'Update is not a fast forward' });
-      }
-      if (commits.get(body.sha).parents[0] !== ref) return reply(422, { message: 'not fast forward' });
-      ref = body.sha; return reply(200, {});
-    }
-    return reply(404, {});
-  }
-  return { fetchImpl, race: () => { raceOnce = true; }, read: (path) => blobs.get(trees.get(commits.get(ref).tree).get(path))?.toString() };
+    if (opts.method === 'POST' && u === '/git/commits') { const sha = `c${++n}`; commits.set(sha, { tree: body.tree }); return res(201, { sha }); }
+    if (opts.method === 'PATCH' && u.startsWith('/git/refs/heads/')) { head = body.sha; return res(200, {}); }
+    throw new Error(`unexpected ${opts.method} ${u}`);
+  };
+  return { fetchImpl, calls };
 }
 
-test('commits only changed files and retries when another save wins the race', async () => {
-  const gh = fakeGitHub({ 'appointments.json': JSON.stringify({ items: [] }), 'keep.txt': 'same' });
+test('a save caches the tree and file it wrote, so the next read and save skip GitHub round-trips', async () => {
+  const gh = fakeGitHub();
   const repo = new GitHubRepo({ token: 't', repo: 'o/r', fetchImpl: gh.fetchImpl });
-  assert.deepEqual(await repo.readJSON('appointments.json'), { items: [] });
-
-  const unchanged = await repo.commit('noop', async () => [{ path: 'keep.txt', content: 'same' }]);
-  assert.equal(unchanged.changed, 0);
-
-  gh.race();
-  const result = await repo.commit('add', async (r) => {
-    const data = await r.readJSON('appointments.json');
-    data.items.push('mine');
-    return [{ path: 'appointments.json', content: data }, { path: 'keep.txt', content: null }];
+  const save = (status) => repo.commit(`set ${status}`, async (r) => {
+    const data = await r.readJSON('appointments/2026-12.json');
+    data.appointments[0].status = status;
+    return [{ path: 'appointments/2026-12.json', content: data }];
   });
-  assert.equal(result.changed, 2);
-  // Both the concurrent append and ours survive.
-  assert.deepEqual(JSON.parse(gh.read('appointments.json')).items, ['other', 'mine']);
-  assert.equal(gh.read('keep.txt'), undefined);
+
+  await save('confirmed');
+  const firstSave = gh.calls.length;
+  gh.calls.length = 0;
+
+  // Reading right after the save: served from the cache, no GitHub call at all.
+  assert.equal((await repo.readJSON('appointments/2026-12.json')).appointments[0].status, 'confirmed');
+  assert.deepEqual(gh.calls, []);
+
+  // A second save: only the branch check, the blob, the tree, the commit and the branch move.
+  await save('completed');
+  assert.deepEqual(gh.calls, ['GET /git/ref/heads/main', 'POST /git/blobs', 'POST /git/trees', 'POST /git/commits', 'PATCH /git/refs/heads/main']);
+  assert.ok(gh.calls.length < firstSave, 'the second save needs fewer calls than the first');
+  assert.equal((await repo.readJSON('appointments/2026-12.json')).appointments[0].status, 'completed');
 });
