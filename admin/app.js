@@ -981,6 +981,23 @@
         (() => { s.seasonalLogo = s.seasonalLogo || { image: '', from: '', until: '' }; return h('div', { class: 'grid3' },
           field('Holiday logo (optional)', imageField(s.seasonalLogo, 'image'), 'Replaces the logo between the two dates, e.g. with a Santa hat.'),
           field('Show from', input(s.seasonalLogo, 'from', { type: 'date' })), field('Show until (inclusive)', input(s.seasonalLogo, 'until', { type: 'date' }))); })()),
+      (() => {
+        s.announcements = { enabled: true, interval: 6, items: [], ...(s.announcements || {}) };
+        return postbox('Announcement bar',
+          h('p', { class: 'help' }, 'A coloured strip at the very top of every page that slides through short messages: offers, news and service alerts. Each message can have start and end dates; it appears and disappears by itself. Keep each message short (one line on a phone is about 70 characters).'),
+          h('div', { class: 'grid2' }, checkbox(s.announcements, 'enabled', 'Show the announcement bar'),
+            field('Seconds per message', input(s.announcements, 'interval', { type: 'number', min: 3, max: 30 }), 'Visitors can also pause it or use the arrows.')),
+          repeater(s.announcements.items, (x) => h('div', {},
+            field('Message', input(x, 'text', { maxlength: 160, placeholder: 'e.g. New: teeth whitening and dental implants at Deva' })),
+            h('div', { class: 'grid3' },
+              field('Type', select(x, 'kind', [['promo', 'Offer / promotion (green)'], ['info', 'Information (blue)'], ['alert', 'Alert / important (red)']])),
+              field('Button text', input(x, 'linkLabel', { maxlength: 30, placeholder: 'Book now' })),
+              field('Button link', input(x, 'link', { placeholder: '/book' }), 'Leave empty for no button.')),
+            h('div', { class: 'grid2' },
+              field('Show from', input(x, 'from', { type: 'date' }), 'Empty = from now.'),
+              field('Show until (inclusive)', input(x, 'until', { type: 'date' }), 'Empty = until you remove it.'))),
+          () => ({ text: '', kind: 'promo', link: '/book', linkLabel: 'Book now', from: '', until: '' }), 'Add message', (x) => x.text || 'New message'));
+      })(),
       postbox('Contact details', h('div', { class: 'grid2' }, field('Main phone', input(s, 'phone', { type: 'tel' })), field('Other phone', input(s, 'otherPhone', { type: 'tel' }))),
         h('div', { class: 'grid2' }, field('WhatsApp number', input(s, 'whatsapp', { type: 'tel' }), 'Country code and number, digits only: 250788333111'), field('WhatsApp greeting', input(s, 'whatsappMessage'))),
         field('Email', input(s, 'email', { type: 'email' })),

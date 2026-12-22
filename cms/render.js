@@ -48,6 +48,29 @@ function topBar(s) {
 </div></div></div></div></div>`;
 }
 
+// Announcement bar: a strip above everything that slides through short messages (offers, news, alerts).
+// Each message can have dates; the page script shows only those that are on today, Kigali time,
+// because a page built today may still be served next week.
+const ANNOUNCE_ICONS = { promo: 'fas fa-tag', alert: 'fas fa-exclamation-circle', info: 'fas fa-info-circle' };
+function announcementBar(s) {
+  const a = s.announcements || {};
+  const today = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
+  const items = (a.items || []).filter((x) => x && String(x.text || '').trim() && (!x.until || x.until >= today));
+  if (a.enabled === false || !items.length) return '';
+  const isOn = (x) => (!x.from || x.from <= today) && (!x.until || x.until >= today);
+  const first = items.findIndex(isOn);
+  const slides = items.map((x, i) => {
+    const kind = ANNOUNCE_ICONS[x.kind] ? x.kind : 'info';
+    const link = x.link ? ` <a class="deva-announce-link" href="${href(x.link)}"${/^https?:/.test(x.link) && !/devamc\.com/.test(x.link) ? ' target="_blank" rel="noopener"' : ''}>${esc(x.linkLabel || 'Learn more')} <span aria-hidden="true">›</span></a>` : '';
+    return `<p class="deva-announce-item" data-kind="${kind}" data-from="${esc(x.from || '')}" data-until="${esc(x.until || '')}"${i === first ? ' data-active=""' : ''}><i class="${ANNOUNCE_ICONS[kind]}" aria-hidden="true"></i> <span>${esc(String(x.text).trim())}</span>${link}</p>`;
+  }).join('');
+  const interval = Math.min(Math.max(Number(a.interval) || 6, 3), 30);
+  return `<div class="deva-announce" role="region" aria-label="Announcements" data-interval="${interval}" data-kind="${first >= 0 ? (ANNOUNCE_ICONS[items[first].kind] ? items[first].kind : 'info') : 'info'}"${first < 0 ? ' hidden' : ''}><div class="container deva-announce-inner">
+<div class="deva-announce-track">${slides}</div>
+<div class="deva-announce-ctrl"><button type="button" data-a="prev" aria-label="Previous message"><i class="fas fa-chevron-left" aria-hidden="true"></i></button><button type="button" data-a="pause" aria-label="Pause messages"><i class="fas fa-pause" aria-hidden="true"></i></button><button type="button" data-a="next" aria-label="Next message"><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" data-a="close" aria-label="Close announcements"><i class="fas fa-times" aria-hidden="true"></i></button></div>
+</div></div>`;
+}
+
 function isCurrent(url, currentUrl) {
   if (!url || !currentUrl) return false;
   if (url === '/') return currentUrl === '/';
@@ -182,7 +205,7 @@ function page(ctx, { url, title, description, image, isHome = false, crumbs = nu
     ANALYTICS: analytics(s),
     WIDGETS: widgets(s),
     HEAD: head,
-    TOPBAR: topBar(s),
+    TOPBAR: announcementBar(s) + topBar(s),
     HEADER: header(s, isHome, url),
     BREADCRUMB: crumbs ? breadcrumb(s, title, crumbs) : '',
     MAIN: main,

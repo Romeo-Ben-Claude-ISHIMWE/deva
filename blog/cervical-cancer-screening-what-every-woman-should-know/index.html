@@ -260,10 +260,32 @@ a, a:hover, a:focus, a:active, a:visited { text-decoration: none !important; }
 .appointment-single-item, .single-portfolio-blog-grid { transition: transform .2s ease, box-shadow .2s ease; }
 .appointment-single-item:hover, .single-portfolio-blog-grid:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(16,34,58,.12); }
 @media (prefers-reduced-motion: reduce) { .appointment-single-item, .single-portfolio-blog-grid { transition: none; } .appointment-single-item:hover, .single-portfolio-blog-grid:hover { transform: none; } }
+/* Announcement bar (offers, news, alerts) above the top bar */
+.deva-announce { --ann: #065cb6; background: var(--ann); color: #fff; position: relative; z-index: 1001; transition: background-color .4s ease; }
+.deva-announce[data-kind="promo"] { --ann: #1f7a42; }
+.deva-announce[data-kind="alert"] { --ann: #b3261e; }
+.deva-announce[data-kind="info"] { --ann: #065cb6; }
+.deva-announce-inner { display: flex; align-items: center; gap: 12px; min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
+.deva-announce-track { flex: 1; min-width: 0; display: grid; overflow: hidden; }
+.deva-announce-item { grid-area: 1 / 1; align-self: center; margin: 0; hyphens: none; -webkit-hyphens: none; overflow-wrap: normal; font-size: 15px; line-height: 1.45; color: #fff; text-align: center; transform: translateY(110%); opacity: 0; visibility: hidden; transition: transform .5s ease, opacity .5s ease, visibility 0s linear .5s; }
+.deva-announce-item[data-active] { transform: none; opacity: 1; visibility: visible; transition: transform .5s ease, opacity .5s ease, visibility 0s; }
+.deva-announce-item.leaving { transform: translateY(-110%); }
+.deva-announce-item i { margin-right: 4px; }
+.deva-announce-link { color: #fff !important; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; margin-left: 6px; }
+.deva-announce-link:hover, .deva-announce-link:focus { color: #fff !important; text-decoration-thickness: 2px; }
+.deva-announce-ctrl { display: flex; gap: 2px; flex: none; }
+.deva-announce-ctrl button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: #fff; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
+.deva-announce-ctrl button:hover, .deva-announce-ctrl button:focus-visible { background: rgba(255,255,255,.18); outline: 2px solid #fff; outline-offset: -2px; }
+.deva-announce.single [data-a="prev"], .deva-announce.single [data-a="next"], .deva-announce.single [data-a="pause"] { display: none; }
+@media (max-width: 575px) { .deva-announce-inner { gap: 6px; padding-left: 12px; padding-right: 6px; } .deva-announce-item { font-size: 13px; line-height: 1.35; text-align: left; } .deva-announce-ctrl button { width: 30px; } .deva-announce-ctrl [data-a="pause"] { display: none; } }
+@media (prefers-reduced-motion: reduce) { .deva-announce, .deva-announce-item, .deva-announce-item[data-active] { transition: none; } .deva-announce-item.leaving { transform: none; } }
 /* Text pasted from Google Docs keeps the site font and size */
 .lawyer-about-area .content p span, .lawyer-about-area p span { font-family: inherit !important; font-size: inherit !important; color: inherit !important; }
 </style>
-<div class="top-bar-area header-variant-10"><div class="container"><div class="row"><div class="col-lg-12"><div class="top-bar-inner">
+<div class="deva-announce" role="region" aria-label="Announcements" data-interval="6" data-kind="promo"><div class="container deva-announce-inner">
+<div class="deva-announce-track"><p class="deva-announce-item" data-kind="promo" data-from="" data-until="" data-active=""><i class="fas fa-tag" aria-hidden="true"></i> <span>New at Deva: teeth whitening, dental implants and veneers.</span> <a class="deva-announce-link" href="/book">Book now <span aria-hidden="true">›</span></a></p><p class="deva-announce-item" data-kind="info" data-from="" data-until="2027-01-01"><i class="fas fa-info-circle" aria-hidden="true"></i> <span>Open over the holidays, including 25–26 December and 1 January: 8:00 AM to 8:00 PM.</span> <a class="deva-announce-link" href="/contact">Find us <span aria-hidden="true">›</span></a></p><p class="deva-announce-item" data-kind="info" data-from="" data-until=""><i class="fas fa-info-circle" aria-hidden="true"></i> <span>Book your appointment online in about a minute, day or night.</span> <a class="deva-announce-link" href="/book">Book online <span aria-hidden="true">›</span></a></p></div>
+<div class="deva-announce-ctrl"><button type="button" data-a="prev" aria-label="Previous message"><i class="fas fa-chevron-left" aria-hidden="true"></i></button><button type="button" data-a="pause" aria-label="Pause messages"><i class="fas fa-pause" aria-hidden="true"></i></button><button type="button" data-a="next" aria-label="Next message"><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" data-a="close" aria-label="Close announcements"><i class="fas fa-times" aria-hidden="true"></i></button></div>
+</div></div><div class="top-bar-area header-variant-10"><div class="container"><div class="row"><div class="col-lg-12"><div class="top-bar-inner">
 <div class="left-content"><ul class="social-icons"><li><a href="https://www.facebook.com/devamedicalcenter" target="_blank" rel="noopener" aria-label="Facebook"><i class="fab fa-facebook"></i></a></li><li><a href="https://www.instagram.com/devamedicalcenter/" target="_blank" rel="noopener" aria-label="Instagram"><i class="fab fa-instagram"></i></a></li><li><a href="https://www.linkedin.com/in/devamc/" target="_blank" rel="noopener" aria-label="LinkedIn"><i class="fab fa-linkedin"></i></a></li><li><a href="https://x.com/DevaCenter" target="_blank" rel="noopener" aria-label="Twitter (X)"><i class="fab fa-twitter-square"></i></a></li><li><a href="https://wa.me/250788333111?text=Welcome%20to%20Deva%20Medical%20Center%2C%20how%20can%20we%20help%20you%3F" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fab fa-whatsapp"></i></a></li></ul></div>
 <div class="right-content"><ul><li><div class="btn-wrapper"><a class="boxed-btn reverse-color" href="/book">Book Appointment</a></div></li></ul></div>
 </div></div></div></div></div>
@@ -337,7 +359,7 @@ a, a:hover, a:focus, a:active, a:visited { text-decoration: none !important; }
 <script src="/assets/frontend/js/slick.js"></script>
 <script src="/assets/frontend/js/main.js"></script>
 <script src="/assets/frontend/js/toastr.min.js"></script>
-<script src="/assets/frontend/js/deva-site.js?v=6ae6183741" defer></script>
+<script src="/assets/frontend/js/deva-site.js?v=3ffd575ea0" defer></script>
 
 </body>
 </html>

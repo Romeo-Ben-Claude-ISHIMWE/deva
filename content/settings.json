@@ -125,5 +125,35 @@
     "image": "/assets/uploads/media-uploader/deva-logo-christmas.png",
     "from": "2026-12-19",
     "until": "2027-01-10"
+  },
+  "announcements": {
+    "enabled": true,
+    "interval": 6,
+    "items": [
+      {
+        "text": "New at Deva: teeth whitening, dental implants and veneers.",
+        "kind": "promo",
+        "link": "/book",
+        "linkLabel": "Book now",
+        "from": "",
+        "until": ""
+      },
+      {
+        "text": "Open over the holidays, including 25–26 December and 1 January: 8:00 AM to 8:00 PM.",
+        "kind": "info",
+        "link": "/contact",
+        "linkLabel": "Find us",
+        "from": "",
+        "until": "2027-01-01"
+      },
+      {
+        "text": "Book your appointment online in about a minute, day or night.",
+        "kind": "info",
+        "link": "/book",
+        "linkLabel": "Book online",
+        "from": "",
+        "until": ""
+      }
+    ]
   }
 }
