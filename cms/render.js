@@ -109,7 +109,7 @@ function footer(s, posts, year) {
 <div class="col-lg-3 col-md-6"><div class="footer-widget widget"><div class="about_us_widget style-01">${logoImg(s, 'footer-logo')}<p>${esc(s.footerAbout)}</p></div></div></div>
 <div class="col-lg-3 col-md-6"><div class="footer-widget widget"><h4 class="widget-title style-01">Recent Posts</h4><ul class="recent_post_item">${recentPostItems(posts, 2)}</ul></div></div>
 <div class="col-lg-3 col-md-6"><div class="footer-widget widget"><div class="sidebars-single-content"><h4 class="widget-title">Contact info</h4><ul class="contact_info_list">
-<li class="single-info-item"><div class="icon"><i class="fa fa-home"></i></div><div class="details">${esc((s.addressLines || []).join(' '))}</div></li>
+<li class="single-info-item"><div class="icon"><i class="fa fa-home"></i></div><div class="details">${mapsUrl(s) ? `<a href="${esc(mapsUrl(s))}" target="_blank" rel="noopener" title="Open in Google Maps">${esc((s.addressLines || []).join(' '))}</a>` : esc((s.addressLines || []).join(' '))}</div></li>
 <li class="single-info-item"><div class="icon"><i class="fa fa-phone"></i></div><div class="details"><a href="${telHref(s.phone)}">${esc(s.phone)}</a></div></li>
 <li class="single-info-item"><div class="icon"><i class="fas fa-envelope-open"></i></div><div class="details"><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></div></li>
 </ul></div></div></div>
@@ -253,6 +253,16 @@ function sectionTitle(sec) {
   return `<div class="row justify-content-center"><div class="col-lg-8"><div class="section-title desktop-center margin-bottom-60 lawyer-home"><span class="subtitle">${esc(sec.subtitle)}</span><h2 class="title">${esc(sec.title)}</h2></div></div></div>`;
 }
 
+// The clinic's Google Business Profile on Maps. Directions tapped there count in the profile's statistics.
+function mapsUrl(s) {
+  const loc = s.location || {};
+  return /^https:\/\/(www\.)?(maps\.)?google\.[a-z.]+\//.test(loc.mapUrl || '') ? loc.mapUrl : '';
+}
+function directionsButton(s, cls) {
+  const u = mapsUrl(s);
+  return u ? `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener"><i class="fas fa-directions"></i> Get directions</a>` : '';
+}
+
 function contactItems(s, style) {
   const items = [
     ['fab fa-whatsapp', 'Chat with us', [s.whatsapp ? `+${String(s.whatsapp).replace(/\D/g, '').replace(/^(\d{3})(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3 $4')}` : '']],
@@ -263,9 +273,9 @@ function contactItems(s, style) {
     ['far fa-envelope', 'Email Address', [s.email]],
   ].filter(([, , lines]) => lines.some(Boolean));
   if (style === 'home') {
-    return `<ul class="lawyer-contact-list">${items.map(([icon, title, lines]) => `<li class="lawyer-contact-item"><div class="icon"><i class="${icon}"></i></div><div class="content"><span class="title">${esc(title)}</span>${lines.filter(Boolean).map((l) => `<span class="details">${esc(l)}</span>`).join('')}</div></li>`).join('')}</ul>`;
+    return `<ul class="lawyer-contact-list">${items.map(([icon, title, lines]) => `<li class="lawyer-contact-item"><div class="icon"><i class="${icon}"></i></div><div class="content"><span class="title">${esc(title)}</span>${lines.filter(Boolean).map((l) => `<span class="details">${esc(l)}</span>`).join('')}${title === 'Location' ? directionsButton(s, 'deva-directions-btn') : ''}</div></li>`).join('')}</ul>`;
   }
-  return items.map(([icon, title, lines], i) => `<div class="col-md-6 col-lg-4"><div class="single-contact-item"><div class="icon style-0${(i % 4) + 1}"><i class="${icon}"></i></div><div class="content"><span class="title">${esc(title)}</span>${lines.filter(Boolean).map((l) => `<p class="details">${esc(l)}</p>`).join('')}</div></div></div>`).join('');
+  return items.map(([icon, title, lines], i) => `<div class="col-md-6 col-lg-4"><div class="single-contact-item"><div class="icon style-0${(i % 4) + 1}"><i class="${icon}"></i></div><div class="content"><span class="title">${esc(title)}</span>${lines.filter(Boolean).map((l) => `<p class="details">${esc(l)}</p>`).join('')}${title === 'Location' ? directionsButton(s, 'deva-directions-btn') : ''}</div></div></div>`).join('');
 }
 
 // ------------------------------------------------------------------ pages
