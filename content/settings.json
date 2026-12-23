@@ -15,7 +15,7 @@
     "items": [
       {
         "text": "New at Deva: teeth whitening, dental implants and veneers.",
-        "kind": "alert",
+        "kind": "info",
         "link": "/book",
         "linkLabel": "Book now",
         "from": "",
@@ -39,7 +39,7 @@
       },
       {
         "text": "Dr Alice IGIRANEZA is not available today",
-        "kind": "promo",
+        "kind": "alert",
         "link": "/book",
         "linkLabel": "Book now",
         "from": "2026-12-23",
