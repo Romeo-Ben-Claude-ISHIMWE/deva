@@ -11,7 +11,7 @@
   },
   "announcements": {
     "enabled": true,
-    "interval": 6,
+    "interval": 4,
     "items": [
       {
         "text": "New at Deva: teeth whitening, dental implants and veneers.",
