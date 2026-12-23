@@ -463,6 +463,36 @@
       "metaDescription": "When to start brushing your child's teeth, how much fluoride toothpaste to use, how to prevent tooth decay, and when to book the first dental visit in Kigali.",
       "status": "published",
       "postToGoogle": false
+    },
+    {
+      "id": 18,
+      "slug": "how-to-take-your-medicine-correctly",
+      "title": "How to Take Your Medicine Correctly: 8 Tips From Our Doctors",
+      "excerpt": "How you take a medicine matters as much as which medicine you take. Eight simple habits from our doctors to help your medicine work and keep you safe.",
+      "image": "/assets/uploads/media-uploader/taking-medicine-pill-organizer1798023412.jpg",
+      "author": "Site owner",
+      "date": "2026-12-23",
+      "categoryIds": [
+        3
+      ],
+      "tags": [
+        {
+          "name": "Medicines",
+          "slug": "medicines"
+        },
+        {
+          "name": "Patient safety",
+          "slug": "patient-safety"
+        },
+        {
+          "name": "Antibiotics",
+          "slug": "antibiotics"
+        }
+      ],
+      "body": "<p>When you swallow a tablet, it travels down to your stomach, dissolves and releases the medicine. Most medicines then pass into your blood through the small intestine, and your blood carries them around the body until they reach the place where they work. That journey is why <strong>how</strong> you take a medicine matters as much as which medicine you take.</p>\n<p>These eight simple habits help your medicine work as it should, and keep you safe.</p>\n<h2>1. Know what each medicine is for</h2>\n<p>Before you leave the clinic or the pharmacy, make sure you know: what the medicine is for, how much to take, how often, and for how long. If anything is unclear, ask your doctor or pharmacist. It is always fine to ask them to write it down.</p>\n<h2>2. Keep to the times</h2>\n<ul>\n<li>\"Twice a day\" usually means about every 12 hours, for example 7 AM and 7 PM.</li>\n<li>Check whether the medicine should be taken <strong>with food, before food or on an empty stomach</strong>. The label or leaflet will say.</li>\n<li>Linking your doses to daily habits, like breakfast and bedtime, or setting a phone alarm, makes them easier to remember. A weekly pill box helps if you take several medicines.</li>\n</ul>\n<figure><img src=\"/assets/uploads/media-uploader/taking-medicine-pill-organizer1798023412.jpg\" alt=\"A hand taking a tablet from a weekly pill organiser\" style=\"width:100%;height:auto;border-radius:10px\" /><figcaption style=\"font-size:13px;color:#6b7785\">A weekly pill box makes it easy to see whether you have taken today's dose. Photo: Pexels</figcaption></figure>\n<h2>3. Swallow tablets the right way</h2>\n<p>Take tablets and capsules with a glass of water, sitting or standing up. <strong>Do not crush, split or chew</strong> a tablet unless your doctor or pharmacist says you can: some tablets are made to release the medicine slowly or to protect your stomach, and breaking them can change how they work.</p>\n<h2>4. Finish the whole course of antibiotics</h2>\n<p>Feeling better after a few days does not mean the infection is gone. Stopping antibiotics early can let the infection come back and helps bacteria become resistant. Take the full course as prescribed, and never keep leftover antibiotics for later or give them to someone else.</p>\n<h2>5. If you miss a dose, don't double up</h2>\n<p>If you forget a dose, check the leaflet or ask your pharmacist what to do. As a rule, never take two doses at once to make up for a missed one.</p>\n<h2>6. Tell your doctor about everything you take</h2>\n<p>Some medicines affect each other. Tell your doctor about <strong>all</strong> the medicines you take, including ones bought without a prescription, vitamins, supplements and herbal or traditional remedies. Always mention if you are pregnant, could be pregnant or are breastfeeding, and any allergies you have.</p>\n<figure><img src=\"/assets/uploads/media-uploader/asking-about-medicines-pharmacy1798023417.jpg\" alt=\"Two people asking about medicines at a pharmacy counter\" style=\"width:100%;height:auto;border-radius:10px\" /><figcaption style=\"font-size:13px;color:#6b7785\">Your pharmacist can tell you how and when to take a medicine, and what to avoid with it. Photo: Pexels</figcaption></figure>\n<h2>7. Ask about alcohol and other things to avoid</h2>\n<p>Alcohol does not mix with some medicines and can make them stronger, weaker or harmful. Some medicines also cause drowsiness. Ask whether it is safe to drink alcohol or drive while you take your medicine.</p>\n<h2>8. Store medicines safely</h2>\n<ul>\n<li>Keep them in a cool, dry place, away from direct sun, and <strong>out of the reach of children</strong>.</li>\n<li>Check the expiry date, and do not use medicines that are out of date or look different from usual.</li>\n<li>Never take medicine that was prescribed for someone else, even if your symptoms seem the same.</li>\n</ul>\n<h2>Side effects: what to do</h2>\n<p>Many medicines can cause mild side effects, such as an upset stomach, which often settle after a few days. If a side effect worries you, talk to your doctor before stopping the medicine: some medicines should not be stopped suddenly. Get urgent medical care straight away if you notice swelling of the face, lips or tongue, difficulty breathing, or a widespread rash.</p>\n<h2>Ask for a medicine review at Deva</h2>\n<p>If you take several medicines, or are not sure what each one is for, book an <strong>internal medicine consultation</strong> and bring all your medicines with you, including any herbal remedies. Our doctors will check that they work well together and answer your questions.</p>\n<p><a href=\"/book\">Book an appointment online</a> or call or WhatsApp us on <a href=\"tel:+250788333111\">0788 333 111</a>. Deva Medical Center is in Nyarutarama, Kigali, and open Monday to Saturday, 8:00 AM to 8:00 PM.</p>\n<p><em>This article is general information and does not replace advice from your own doctor or pharmacist. Always take medicine as directed.</em></p>",
+      "metaDescription": "How to take your medicine correctly: timing, food, antibiotics, missed doses, alcohol, storage and side effects. Practical tips from Deva Medical Center doctors in Kigali.",
+      "status": "published",
+      "postToGoogle": false
     }
   ]
 }
