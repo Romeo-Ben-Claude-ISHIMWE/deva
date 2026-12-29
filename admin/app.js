@@ -1199,7 +1199,7 @@
         { label: 'Patient', render: (a) => [h('a', { class: 'row-title', href: '#', onclick: (e) => { e.preventDefault(); openAppointment(a); } }, a.name), a.unread ? h('span', { class: 'badge', style: 'margin-left:6px' }, 'new reply') : null, h('div', { class: 'help' }, a.phone)] },
         { label: 'Doctor', cls: 'hide-mobile', render: (a) => [a.doctorName || a.department || 'Any doctor', a.speciality ? h('div', { class: 'help' }, a.speciality) : null] },
         { label: 'WhatsApp', render: (a) => waIcon(a) },
-        { label: 'Status', render: (a) => h('span', { class: `status status-${a.status}` }, STATUS_LABELS[a.status] || a.status) },
+        { label: 'Status', render: (a) => (a.spam ? h('span', { class: 'status status-cancelled', title: `Filtered as spam: ${a.spam.reason}` }, 'Spam') : h('span', { class: `status status-${a.status}` }, STATUS_LABELS[a.status] || a.status)) },
         { label: 'Ref', cls: 'hide-mobile', render: (a) => h('code', {}, a.reference || '—') },
         { label: 'Visit', render: (a) => (canFinish(a, todayIso)
           ? h('div', { class: 'visit-actions' },
@@ -1295,6 +1295,8 @@
               h('dt', {}, 'Reason'), h('dd', { style: 'white-space:pre-wrap' }, a.message || '—'),
               h('dt', {}, 'Booked'), h('dd', {}, `${fmtDateTime(a.createdAt)} via ${a.source === 'booking-page' ? 'online booking' : (a.page || 'website form')}`),
               a.patientConfirmedAt ? [h('dt', {}, 'Patient confirmed'), h('dd', {}, fmtDateTime(a.patientConfirmedAt))] : null,
+              a.spam ? [h('dt', {}, 'Filtered as spam'), h('dd', {}, `The message ${a.spam.reason}, so nobody was notified and it was not added to Needs action. If this is a real patient, change the status to New.`)] : null,
+              a.autoClosed ? [h('dt', {}, 'Closed automatically'), h('dd', {}, `${fmtDateTime(a.autoClosed.at)}: the visit day passed while the booking was still “${STATUS_LABELS[a.autoClosed.from] || a.autoClosed.from}”. If the patient did come, change the status to Completed.`)] : null,
               a.calendar ? [h('dt', {}, 'Google Calendar'), h('dd', {}, calendarLabel(a))] : null,
               (a.outbox || []).length ? [h('dt', {}, 'Emails'), h('dd', {}, h('ul', { style: 'margin:0;padding-left:16px' }, a.outbox.map((o) => h('li', {}, outboxLabel(o)))))] : null),
             h('h3', { class: 'appt-h' }, 'Actions'),

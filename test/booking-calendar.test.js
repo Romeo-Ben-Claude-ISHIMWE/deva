@@ -21,7 +21,7 @@ while (sched.dayKeyOf(day) !== 'wed') day = sched.addDays(day, 1);
 {
   const file = path.join(contentDir, 'content', 'doctors.json');
   const d = JSON.parse(fs.readFileSync(file, 'utf8'));
-  d.schedule.forEach((r) => { r.week = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] }; });
+  d.schedule.forEach((r) => { r.week = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] }; r.online = true; r.bookUntil = ''; });
   d.schedule[0].week.wed = [{ start: '13:00', end: '16:00' }]; // 13:00 … 15:30
   d.exceptions = [];
   fs.writeFileSync(file, JSON.stringify(d, null, 2));
@@ -78,7 +78,7 @@ Object.assign(process.env, {
   GOOGLE_CLIENT_ID: 'cid.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: 'csecret',
   WHATSAPP_TOKEN: '', WHATSAPP_PHONE_NUMBER_ID: '',
 });
-const { server, syncBookings } = require('../server');
+const { server, syncBookings, housekeeping } = require('../server');
 const gcal = require('../lib/google-calendar');
 
 let base;
@@ -330,4 +330,42 @@ test('the day before, from 16:00 Kigali time, the patient gets one reminder emai
   await api('PATCH', `/api/appointments/${appt2.id}`, { file: appt2.file, status: 'cancelled' });
   await syncBookings({ now: at(dayBefore, '17:00') });
   assert.equal(mails().filter((m) => m.includes('eric@example.com') && /Reminder/.test(decodeSubject(m))).length, 0);
+});
+
+test('evening email lists tomorrow\'s unconfirmed bookings; past unconfirmed bookings close as No-show', async () => {
+  const sched = require('../cms/schedule');
+  const api = client();
+  await api('POST', '/api/admin/login', { username: 'devamc', password: ownerPassword });
+  const today = sched.todayInClinic();
+  const tomorrow = sched.addDays(today, 1);
+  const booked = await realFetch(`${base}/api/appointments`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.9.9.20' }, body: JSON.stringify({ name: 'Diane Uwase', phone: '0788 101 202', preferredDate: tomorrow, message: 'Tooth pain' }) });
+  assert.equal(booked.status, 201);
+  const { reference } = await booked.json();
+  const at = (iso, hhmm) => new Date(`${iso}T${hhmm}:00+02:00`);
+  const digests = () => mails().filter((m) => /^To confirm:/.test(decodeSubject(m)));
+
+  await housekeeping({ now: at(today, '17:30') });
+  assert.equal(digests().length, 0, 'not before 18:00');
+  await housekeeping({ now: at(today, '18:10') });
+  assert.equal(digests().length, 1);
+  const body = Buffer.from(digests()[0].split('Content-Transfer-Encoding: base64')[1].split('--deva-')[0].replace(/\s+/g, ''), 'base64').toString('utf8');
+  assert.match(body, /Diane Uwase/);
+  assert.match(body, /\+250788101202/);
+  await housekeeping({ now: at(today, '19:00') });
+  assert.equal(digests().length, 1, 'once a day');
+
+  // The day after the visit it is left for staff; two days after, it closes as No-show without messaging anyone.
+  const sent = mails().length;
+  await housekeeping({ now: at(sched.addDays(tomorrow, 1), '09:00') });
+  let appt = (await api('GET', '/api/appointments')).data.appointments.find((a) => a.reference === reference);
+  assert.equal(appt.status, 'new');
+  await housekeeping({ now: at(sched.addDays(tomorrow, 2), '09:00') });
+  appt = (await api('GET', '/api/appointments')).data.appointments.find((a) => a.reference === reference);
+  assert.equal(appt.status, 'no-show');
+  assert.equal(appt.autoClosed.from, 'new');
+  assert.equal(mails().length, sent, 'no email to anyone');
+  // Staff can still correct it; the note goes away.
+  const fixed = await api('PATCH', `/api/appointments/${appt.id}`, { file: appt.file, status: 'completed' });
+  assert.equal(fixed.data.appointment.status, 'completed');
+  assert.equal(fixed.data.appointment.autoClosed, undefined);
 });

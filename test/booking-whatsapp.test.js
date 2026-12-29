@@ -22,7 +22,7 @@ while (sched.dayKeyOf(day) !== 'wed') day = sched.addDays(day, 1);
 {
   const file = path.join(contentDir, 'content', 'doctors.json');
   const d = JSON.parse(fs.readFileSync(file, 'utf8'));
-  d.schedule.forEach((r) => { r.week = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] }; });
+  d.schedule.forEach((r) => { r.week = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] }; r.online = true; r.bookUntil = ''; });
   d.schedule[0].week.wed = [{ start: '09:00', end: '10:30' }];
   d.exceptions = [];
   fs.writeFileSync(file, JSON.stringify(d, null, 2));
@@ -214,4 +214,28 @@ test('360dialog: sends with its key and accepts its webhook by ?key=', async () 
   assert.ok(wa.verifyKey(c, 'a-long-random-verify-token'));
   assert.ok(!wa.verifyKey(c, 'wrong'));
   assert.ok(!wa.verifyKey(wa.config({ WHATSAPP_VERIFY_TOKEN: 'a-long-random-verify-token' }), 'a-long-random-verify-token'), 'key check only when 360dialog is used');
+});
+
+test('spam: sales pitches are kept but nobody is notified; instant form posts are ignored', async () => {
+  const before = sent.length;
+  const res = await post('/api/appointments', { name: 'Sameer Malik', phone: '0788 900 900', message: 'I can put your clinic on the first page of Google with our SEO services.', formMs: 42000 }, { 'X-Forwarded-For': '10.7.7.1' });
+  assert.equal(res.status, 201);
+  const ref = (await res.json()).reference;
+  const saved = readAll().find((a) => a.reference === ref);
+  assert.equal(saved.status, 'cancelled');
+  assert.equal(saved.spam.reason, 'reads like a sales pitch');
+  assert.deepEqual(saved.outbox, []);
+  assert.equal(sent.length, before, 'no WhatsApp message');
+
+  const real = await post('/api/appointments', { name: 'Jean Uwase', phone: '0788 900 901', message: 'Tooth pain, email me at jean.uwase@gmail.com', formMs: 30000 }, { 'X-Forwarded-For': '10.7.7.2' });
+  assert.equal(real.status, 201);
+  const realRef = (await real.json()).reference;
+  const realSaved = readAll().find((a) => a.reference === realRef);
+  assert.equal(realSaved.status, 'new');
+  assert.equal(realSaved.spam, undefined);
+
+  const count = readAll().length;
+  const bot = await post('/api/appointments', { name: 'Bot', phone: '0788 900 902', formMs: 300 }, { 'X-Forwarded-For': '10.7.7.3' });
+  assert.equal(bot.status, 200);
+  assert.equal(readAll().length, count, 'not saved');
 });

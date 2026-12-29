@@ -1,6 +1,7 @@
 /* Deva Medical Center – small site helpers: appointment forms, the doctors filter and live availability. */
 (function () {
   'use strict';
+  var PAGE_LOADED = Date.now();
 
   var style = document.createElement('style');
   style.textContent = '.deva-hp{position:absolute!important;left:-9999px!important;height:1px;overflow:hidden}' +
@@ -329,6 +330,7 @@
       if (field.name) data[field.name] = field.type === 'checkbox' ? field.checked : field.value.trim();
     });
     data.page = window.location.pathname;
+    data.formMs = Date.now() - PAGE_LOADED; // bots send forms instantly
     if (!data.name || !data.phone) {
       message(form, 'Please enter your name and phone number.', false);
       return;

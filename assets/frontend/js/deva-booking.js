@@ -1,6 +1,7 @@
 /* Deva Medical Center – online booking (/book). Doctor → day → time → details → done. */
 (function () {
   'use strict';
+  var PAGE_LOADED = Date.now();
 
   var css = '' +
     '.deva-book-intro{font-size:18px;color:#5d6a77;margin-bottom:18px}' +
@@ -261,7 +262,7 @@
   function submit(event) {
     event.preventDefault();
     var f = event.target;
-    var body = { scheduleId: state.doctor.scheduleId, date: state.date, time: state.time, name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(), message: f.message.value.trim(), whatsappOk: f.whatsappOk.checked, website: f.website.value, page: '/book' };
+    var body = { scheduleId: state.doctor.scheduleId, date: state.date, time: state.time, name: f.name.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(), message: f.message.value.trim(), whatsappOk: f.whatsappOk.checked, website: f.website.value, page: '/book', formMs: Date.now() - PAGE_LOADED };
     if (body.name.length < 2) return showError(f, 'Please enter your name.');
     if (body.phone.replace(/\D/g, '').length < 9) return showError(f, 'Please enter your mobile number.');
     var btn = f.querySelector('button[type=submit]');

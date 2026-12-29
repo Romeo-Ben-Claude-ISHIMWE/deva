@@ -595,6 +595,8 @@ route('GET', '/api/availability', { public: true }, async (req, res, { url }) =>
 route('POST', '/api/appointments', { public: true, limit: 16 * 1024 }, async (req, res, { body }) => {
   if (rateLimit(`appt:${clientIp(req)}`, 5, 10 * 60 * 1000)) throw new HttpError(429, 'Too many requests. Please call us instead.');
   if (body.website) return json(res, 200, { ok: true }); // honeypot: quietly ignore bots
+  const formMs = Number(body.formMs);
+  if (body.formMs !== undefined && body.formMs !== '' && Number.isFinite(formMs) && formMs >= 0 && formMs < 2500) return json(res, 200, { ok: true }); // sent faster than a person can type
   const { doctorsData, settings } = await bookingContext();
   const name = clean(body.name, 120);
   if (name.length < 2) throw new HttpError(400, 'Please enter your name.');
@@ -641,7 +643,9 @@ route('POST', '/api/appointments', { public: true, limit: 16 * 1024 }, async (re
     message: clean(body.message, 2000), page: clean(body.page, 200), source: time ? 'booking-page' : 'form',
     notes: [], messages: [],
   };
-  record.outbox = await newBookingOutbox(record);
+  const spam = booking.spamReason(record);
+  if (spam) Object.assign(record, { status: 'cancelled', spam: { reason: spam, at: now.toISOString() }, whatsappOk: false });
+  record.outbox = spam ? [] : await newBookingOutbox(record);
   const file = fileMonthOf(record);
   await dataRepo.commit(`New ${time ? 'booking' : 'appointment request'} ${record.reference}`, async (repo) => {
     const data = await repo.readJSON(appointmentsFile(file), { appointments: [] });
@@ -761,7 +765,7 @@ route('PATCH', /^\/api\/appointments\/([\w-]+)$/, { permission: 'appointments' }
         Object.assign(item, { scheduleId: move.row.id, doctorId: move.row.doctorId, doctorName: move.row.doctor, speciality: move.row.speciality, date: move.date, time: move.time, timeLabel: schedule.formatTime(move.time) });
         item.notes = [...(item.notes || []), { at: new Date().toISOString(), by, text: `Moved to ${move.date} ${move.time}` }];
       }
-      if (body.status) item.status = body.status;
+      if (body.status) { if (body.status !== item.status) { delete item.autoClosed; delete item.spam; } item.status = body.status; }
       if (body.note) item.notes = [...(item.notes || []), { at: new Date().toISOString(), by, text: clean(body.note, 1000) }];
       if (body.markRead) item.unread = false;
       queueEmail(item);
@@ -1233,6 +1237,73 @@ async function syncOnce(fetchImpl, now) {
   return out;
 }
 
+// --- daily housekeeping -----------------------------------------------------------
+// 1. Bookings that were never confirmed (New, Contacted, Wants new time) and whose day is two or more
+//    days past are closed as No-show, so "Needs action" only lists patients who are really waiting.
+//    Nobody is messaged; the booking keeps a note of what happened. Confirmed visits are left for staff.
+// 2. From 18:00 Kigali time, one email a day to reception lists tomorrow's bookings still to confirm.
+const HOUSEKEEPING_FILE = 'housekeeping.json';
+const DIGEST_FROM_HOUR = 18;
+const UNCONFIRMED = new Set(['new', 'contacted', 'reschedule']);
+const AUTO_CLOSE_AFTER_DAYS = 2;
+let housekeepingRunning = false;
+async function housekeeping({ fetchImpl = fetch, now = new Date() } = {}) {
+  if (housekeepingRunning) return { skipped: true };
+  housekeepingRunning = true;
+  try {
+    const out = { closed: 0, digest: 0 };
+    const today = schedule.todayInClinic(now);
+    const closeBefore = schedule.addDays(today, 1 - AUTO_CLOSE_AFTER_DAYS); // date < this → two or more days ago
+    const all = await recentAppointments();
+
+    const stale = all.filter((a) => a.date && a.date < closeBefore && UNCONFIRMED.has(a.status));
+    const byFile = new Map();
+    for (const a of stale) { if (!byFile.has(a.file)) byFile.set(a.file, []); byFile.get(a.file).push(a.id); }
+    for (const [file, ids] of byFile) {
+      await dataRepo.commit(`Close ${ids.length} unconfirmed past booking${ids.length === 1 ? '' : 's'}`, async (repo) => {
+        const data = await repo.readJSON(appointmentsFile(file), { appointments: [] });
+        for (const x of data.appointments || []) {
+          if (!ids.includes(x.id) || !UNCONFIRMED.has(x.status)) continue;
+          x.autoClosed = { at: now.toISOString(), from: x.status };
+          x.status = 'no-show';
+          x.unread = false;
+          x.updatedAt = now.toISOString();
+          out.closed += 1;
+        }
+        return [{ path: appointmentsFile(file), content: data }];
+      });
+    }
+
+    if (clinicHour(now) >= DIGEST_FROM_HOUR) {
+      const state = await dataRepo.readJSON(HOUSEKEEPING_FILE, {});
+      const s = await googleState();
+      if (state.digestFor !== today && googleFeatures(s).gmail) {
+        const tomorrow = schedule.addDays(today, 1);
+        const items = all.filter((a) => a.date === tomorrow && UNCONFIRMED.has(a.status)).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+        const otherNew = all.filter((a) => a.status === 'new' && a.date !== tomorrow && (!a.date || a.date >= today)).length;
+        const contacts = await bookingContacts();
+        const to = contacts.reception.email || s.connection.email || '';
+        let sent = false;
+        let error = '';
+        if (items.length && to) {
+          try {
+            const m = gmail.digestEmail(items, longDate(tomorrow), to, { otherNew });
+            await gmail.send(await googleToken(s, fetchImpl), gmail.buildMessage({ ...m, from: s.connection.email || '', fromName: gmail.CLINIC_NAME }), fetchImpl);
+            sent = true;
+            out.digest = items.length;
+          } catch (err) { error = err.message.slice(0, 300); console.error('Evening booking email:', error); }
+        }
+        await dataRepo.commit('Evening booking check', async (repo) => {
+          const st = await repo.readJSON(HOUSEKEEPING_FILE, {});
+          Object.assign(st, { digestFor: today, digestAt: now.toISOString(), digestCount: items.length, digestSent: sent, digestError: error });
+          return [{ path: HOUSEKEEPING_FILE, content: `${JSON.stringify(st, null, 2)}\n` }];
+        });
+      }
+    }
+    return out;
+  } finally { housekeepingRunning = false; }
+}
+
 // --- users -------------------------------------------------------------------
 route('GET', '/api/users', { permission: 'users' }, async (req, res) => {
   const owner = bootstrapUser();
@@ -1372,10 +1443,15 @@ if (require.main === module) {
     const tick = () => {
       processGoogleQueue().catch((err) => console.error('Google queue:', err.message));
       syncBookings().catch((err) => console.error('Booking sync:', err.message));
+      if (Date.now() - lastHousekeeping >= 15 * 60000) {
+        lastHousekeeping = Date.now();
+        housekeeping().catch((err) => console.error('Housekeeping:', err.message));
+      }
     };
+    let lastHousekeeping = 0;
     setTimeout(tick, 30000).unref();
     setInterval(tick, 2 * 60000).unref();
   });
 }
 
-module.exports = { server, config, processGoogleQueue, syncBookings };
+module.exports = { server, config, processGoogleQueue, syncBookings, housekeeping };
