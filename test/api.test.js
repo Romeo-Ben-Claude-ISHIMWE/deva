@@ -20,6 +20,7 @@ for (const f of fs.readdirSync(path.join(repoRoot, 'content'))) fs.copyFileSync(
   const d = JSON.parse(fs.readFileSync(file, 'utf8'));
   const row = d.schedule.find((r) => r.doctorId === 19);
   row.week = { mon: [], tue: [], wed: [{ start: '09:00', end: '11:00' }], thu: [], fri: [], sat: [], sun: [] };
+  row.online = true; row.bookUntil = '';
   d.exceptions = [];
   fs.writeFileSync(file, JSON.stringify(d, null, 2));
   const settingsFile = path.join(contentDir, 'content', 'settings.json');
