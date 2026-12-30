@@ -553,6 +553,36 @@
       "metaDescription": "Deva Medical Center in Nyarutarama, Kigali celebrated Christmas and the New Year with its whole team. Thank you to our staff and patients for a wonderful 2026.",
       "status": "published",
       "postToGoogle": false
+    },
+    {
+      "id": 21,
+      "slug": "take-a-tour-of-deva-medical-center",
+      "title": "Take a Tour of Deva Medical Center Before Your Visit",
+      "excerpt": "Free parking, a wheelchair-accessible ramp, dentistry, an on-site laboratory and a play corner for children: here is what to expect when you visit us in Nyarutarama.",
+      "image": "/assets/uploads/media-uploader/deva-clinic-building.jpg",
+      "author": "Site owner",
+      "date": "2026-12-30",
+      "categoryIds": [
+        3
+      ],
+      "tags": [
+        {
+          "name": "Deva news",
+          "slug": "deva-news"
+        },
+        {
+          "name": "Our clinic",
+          "slug": "our-clinic"
+        },
+        {
+          "name": "Accessibility",
+          "slug": "accessibility"
+        }
+      ],
+      "body": "<p>Visiting a clinic for the first time is easier when you know what to expect. Here is a short tour of Deva Medical Center in Nyarutarama, Kigali: how to get in, where to park, and what you will find inside.</p>\n<figure><img src=\"/assets/uploads/media-uploader/deva-clinic-building.jpg\" alt=\"The Deva Medical Center building in Nyarutarama, Kigali\" style=\"width:100%;height:auto;border-radius:10px\" /><figcaption style=\"font-size:13px;color:#6b7785\">Deva Medical Center, off KG 9 Avenue in Nyarutarama.</figcaption></figure>\n<h2>Easy access for everyone</h2>\n<p>A gentle ramp with a railing leads from the car park to the entrance, so wheelchair users, parents with prams and older patients can reach reception without steps. Inside, we have an accessible toilet for patients with reduced mobility, and our signs are in English and Kinyarwanda.</p>\n<figure><img src=\"/assets/uploads/media-uploader/deva-clinic-accessible-ramp.jpg\" alt=\"Wheelchair-accessible ramp with railing leading to the clinic\" style=\"width:100%;height:auto;border-radius:10px\" /><figcaption style=\"font-size:13px;color:#6b7785\">The ramp runs from the car park to the clinic entrance.</figcaption></figure>\n<h2>Free parking on site</h2>\n<p>Parking is free for patients, in a shaded car park a few steps from reception. Follow the Reception sign from the car park.</p>\n<figure><img src=\"/assets/uploads/media-uploader/deva-clinic-parking.jpg\" alt=\"Shaded car park in front of the clinic\" style=\"width:100%;height:auto;border-radius:10px\" /><figcaption style=\"font-size:13px;color:#6b7785\">Free, shaded parking right next to the clinic.</figcaption></figure>\n<h2>Dentistry for the whole family</h2>\n<p>Our dental department has its own waiting area. Our dentists offer check-ups and cleaning, fillings, dental implants, teeth whitening and veneers, for adults and children.</p>\n<figure><img src=\"/assets/uploads/media-uploader/deva-clinic-dental-waiting-area.jpg\" alt=\"Waiting area outside the dentistry department\" style=\"width:100%;height:auto;border-radius:10px\" /><figcaption style=\"font-size:13px;color:#6b7785\">The waiting area outside our dentistry department.</figcaption></figure>\n<h2>Laboratory on site</h2>\n<p>Our laboratory and sample collection room are inside the clinic, so if your doctor asks for blood or other tests, you can usually have them done during the same visit, without going elsewhere.</p>\n<figure><img src=\"/assets/uploads/media-uploader/deva-clinic-laboratory.jpg\" alt=\"Laboratory door and sample collection room\" style=\"width:100%;height:auto;border-radius:10px\" /><figcaption style=\"font-size:13px;color:#6b7785\">The laboratory and sample collection room.</figcaption></figure>\n<h2>A play corner for little patients</h2>\n<p>Coming with children? Our waiting room has a play corner with a small table and chairs, toys and a slide to keep them busy while you wait for your appointment.</p>\n<figure><img src=\"/assets/uploads/media-uploader/deva-clinic-kids-corner.jpg\" alt=\"Children's play corner with a small table, chairs and toys\" style=\"width:100%;height:auto;border-radius:10px\" /><figcaption style=\"font-size:13px;color:#6b7785\">The children's play corner in our waiting room.</figcaption></figure>\n<h2>Plan your visit</h2>\n<ul>\n<li><strong>Opening hours:</strong> Monday – Saturday, 8:00 AM – 8:00 PM</li>\n<li><strong>Address:</strong> 6 KG 519 St, off KG 9 Ave, Nyarutarama, Kigali (<a href=\"https://maps.google.com/?cid=7363028928762746930\">get directions</a>)</li>\n<li><strong>Book:</strong> <a href=\"/book\">book a dental appointment online</a>, or call or WhatsApp <a href=\"tel:+250788333111\">0788 333 111</a> for any of our doctors</li>\n</ul>\n<p>You can see more photos of the clinic in our <a href=\"/image-gallery\">image gallery</a>. We look forward to welcoming you.</p>",
+      "metaDescription": "A photo tour of Deva Medical Center in Nyarutarama, Kigali: free parking, wheelchair access, dentistry, on-site laboratory and a children's play corner.",
+      "status": "published",
+      "postToGoogle": false
     }
   ]
 }
