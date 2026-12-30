@@ -369,3 +369,35 @@ test('evening email lists tomorrow\'s unconfirmed bookings; past unconfirmed boo
   assert.equal(fixed.data.appointment.status, 'completed');
   assert.equal(fixed.data.appointment.autoClosed, undefined);
 });
+
+test('marking a visit Done: thank-you email with the review link (even a day later) and WhatsApp opened once in manual mode', async () => {
+  const sched = require('../cms/schedule');
+  const api = client();
+  await api('POST', '/api/admin/login', { username: 'devamc', password: ownerPassword });
+  const today = sched.todayInClinic();
+  const visit = sched.addDays(today, 1);
+  const booked = await realFetch(`${base}/api/appointments`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.9.9.30' }, body: JSON.stringify({ name: 'Olivier Nshuti', phone: '0788 303 404', email: 'olivier@example.com', preferredDate: visit, message: 'Check-up' }) });
+  const { reference } = await booked.json();
+  await syncBookings();
+  const appt = (await api('GET', '/api/appointments')).data.appointments.find((a) => a.reference === reference);
+
+  const done = await api('PATCH', `/api/appointments/${appt.id}`, { file: appt.file, status: 'completed' });
+  assert.equal(done.status, 200);
+  assert.match(decodeURIComponent(done.data.manualUrl), /g\.page\/r\/CTIY1LnMuy5mEAE\/review/);
+  assert.match(done.data.manualUrl, /^https:\/\/wa\.me\/250788303404\?text=/);
+  assert.equal(done.data.appointment.messages.filter((m) => m.kind === 'thanks').length, 1);
+
+  // Sent by the background job, also when the visit day has already passed.
+  const at = (iso, hhmm) => new Date(`${iso}T${hhmm}:00+02:00`);
+  await syncBookings({ now: at(sched.addDays(visit, 1), '10:00') });
+  const thanks = mails().filter((m) => m.includes('olivier@example.com') && /^Thank you for visiting us/.test(decodeSubject(m)));
+  assert.equal(thanks.length, 1);
+  const html = Buffer.from(thanks[0].split('Content-Transfer-Encoding: base64')[2].split('--deva-')[0].replace(/\s+/g, ''), 'base64').toString('utf8');
+  assert.match(html, /g\.page\/r\/CTIY1LnMuy5mEAE\/review/);
+
+  // Clicking Done again sends nothing more.
+  const again = await api('PATCH', `/api/appointments/${appt.id}`, { file: appt.file, status: 'completed' });
+  assert.equal(again.data.manualUrl, null);
+  await syncBookings({ now: at(sched.addDays(visit, 1), '11:00') });
+  assert.equal(mails().filter((m) => m.includes('olivier@example.com') && /^Thank you for visiting us/.test(decodeSubject(m))).length, 1);
+});

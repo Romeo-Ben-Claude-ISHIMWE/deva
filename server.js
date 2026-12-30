@@ -750,6 +750,14 @@ route('PATCH', /^\/api\/appointments\/([\w-]+)$/, { permission: 'appointments' }
       manualUrl = `https://wa.me/${item.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
       if (waLive) warning = 'The patient has not written in the last 24 hours, so WhatsApp only allows template messages. Open WhatsApp to send this yourself, or use “Confirm” or “Ask to change”.';
       waHandled = true;
+    } else if (body.status === 'completed' && !body.notify && !body.reply && !waLive && item.date
+      && !(item.messages || []).some((m) => m.kind === 'thanks')) {
+      // Manual mode: marking the visit Done opens WhatsApp with the thank-you and the review link, once.
+      if (!item.whatsappOk) return;
+      const text = whatsapp.render('thanks', whatsapp.templateValues(item, longDate));
+      item.messages = [...(item.messages || []), { at: new Date().toISOString(), dir: 'out', kind: 'thanks', text, status: 'manual', waId: '', by }];
+      manualUrl = `https://wa.me/${item.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+      waHandled = true;
     } else if (body.notify && !body.reply && !waLive) {
       if (!item.whatsappOk) { warning = 'The patient asked not to be contacted on WhatsApp.'; waHandled = true; return; }
       const text = whatsapp.render(body.notify, whatsapp.templateValues(item, longDate));
@@ -1176,7 +1184,11 @@ async function syncOnce(fetchImpl, now) {
     for (const item of outbox) {
       if (item.status !== 'pending') continue;
       if (item.nextTryAt && Date.parse(item.nextTryAt) > now.getTime()) continue;
-      const expired = Date.parse(item.at) < now.getTime() - 3 * 86400000 || (a.date && a.date < today);
+      // Booking news is useless once the visit day has passed; the thank-you is sent after the visit,
+      // so it only expires a week after staff marked the visit Done.
+      const expired = item.kind === 'thanks'
+        ? Date.parse(item.at) < now.getTime() - 7 * 86400000
+        : Date.parse(item.at) < now.getTime() - 3 * 86400000 || (a.date && a.date < today);
       const set = (fields) => change(a, (x) => { const o = (x.outbox || []).find((y) => y.id === item.id); if (o) Object.assign(o, fields); });
       if (expired) { set({ status: 'skipped', error: item.error || 'Too old to send.' }); continue; }
       if (item.channel === 'email') {

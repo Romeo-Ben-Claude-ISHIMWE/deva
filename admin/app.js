@@ -1223,7 +1223,8 @@
       // In manual mode WhatsApp opens in a new tab. Open it now, inside the click, so the browser
       // does not block it as a pop-up; it is pointed at the message once the server answers.
       let win = null;
-      if ((body.notify || body.reply) && a.whatsappOk && res.whatsapp !== 'connected') {
+      const thanksByHand = body.status === 'completed' && !body.notify && a.date && a.whatsappOk && res.whatsapp !== 'connected' && !(a.messages || []).some((m) => m.kind === 'thanks');
+      if (((body.notify || body.reply) && a.whatsappOk && res.whatsapp !== 'connected') || thanksByHand) {
         win = window.open('', '_blank');
         if (win) { try { win.opener = null; win.document.title = 'WhatsApp'; win.document.body.innerHTML = '<p style="font:16px sans-serif;padding:24px">Preparing the WhatsApp message…</p>'; } catch (e) { /* ignore */ } }
       }
@@ -1233,7 +1234,7 @@
         replace(out.appointment);
         if (out.manualUrl) {
           if (win) win.location.href = out.manualUrl; else window.open(out.manualUrl, '_blank', 'noopener');
-          toast('WhatsApp opened with the message ready. Press send there.');
+          toast(body.status === 'completed' ? `Visit marked done. WhatsApp opened with the thank-you and review link: press send there.${a.email ? ' A thank-you email goes out too.' : ''}` : 'WhatsApp opened with the message ready. Press send there.');
         } else {
           if (win) win.close();
           if (out.warning) toast(out.warning, true);
