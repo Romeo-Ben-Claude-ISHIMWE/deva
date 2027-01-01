@@ -14,6 +14,14 @@
     "interval": 4,
     "items": [
       {
+        "text": "Happy New Year! Deva Medical Center is closed today, 1 January. We reopen tomorrow, Saturday 2 January, at 8:00 AM.",
+        "kind": "alert",
+        "link": "/book",
+        "linkLabel": "Book for tomorrow",
+        "from": "2027-01-01",
+        "until": "2027-01-01"
+      },
+      {
         "text": "New at Deva: teeth whitening, dental implants and veneers.",
         "kind": "info",
         "link": "/book",
@@ -22,12 +30,12 @@
         "until": ""
       },
       {
-        "text": "Open over the holidays, including 25–26 December and 1 January: 8:00 AM to 8:00 PM.",
+        "text": "Open over the holidays, including 25–26 December: 8:00 AM to 8:00 PM.",
         "kind": "info",
         "link": "/contact",
         "linkLabel": "Find us",
         "from": "",
-        "until": "2027-01-01"
+        "until": "2026-12-31"
       },
       {
         "text": "Book your appointment online in about a minute, day or night.",
@@ -36,14 +44,6 @@
         "linkLabel": "Book online",
         "from": "",
         "until": ""
-      },
-      {
-        "text": "Dr Alice IGIRANEZA is not available today",
-        "kind": "alert",
-        "link": "/book",
-        "linkLabel": "Book now",
-        "from": "2026-12-23",
-        "until": "2026-12-23"
       }
     ]
   },
