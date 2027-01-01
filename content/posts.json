@@ -583,6 +583,36 @@
       "metaDescription": "A photo tour of Deva Medical Center in Nyarutarama, Kigali: free parking, wheelchair access, dentistry, on-site laboratory and a children's play corner.",
       "status": "published",
       "postToGoogle": false
+    },
+    {
+      "id": 22,
+      "slug": "new-year-health-checks-to-book-in-2027",
+      "title": "New Year, Healthy You: 7 Health Checks to Book in 2027",
+      "excerpt": "Many serious conditions cause no symptoms at first. Start 2027 with these seven simple health checks, from blood pressure and blood sugar to a dental check-up.",
+      "image": "/assets/uploads/media-uploader/blood-pressure-monitor1797236213.jpg",
+      "author": "Site owner",
+      "date": "2027-01-01",
+      "categoryIds": [
+        3
+      ],
+      "tags": [
+        {
+          "name": "Prevention",
+          "slug": "prevention"
+        },
+        {
+          "name": "Check-ups",
+          "slug": "check-ups"
+        },
+        {
+          "name": "New Year",
+          "slug": "new-year"
+        }
+      ],
+      "body": "<p>A new year is a good moment to think about your health. Many serious conditions, such as high blood pressure, diabetes and some cancers, cause no symptoms at first. A few simple checks can find them early, when they are easiest to treat. Here are seven health checks worth booking in 2027.</p>\n<h2>1. Blood pressure</h2>\n<p>High blood pressure is called the \"silent condition\" because most people feel completely well. Over time it can lead to heart disease, stroke and kidney problems. A check takes a few minutes. Adults should have their blood pressure measured at least once a year, and more often if it has been high before. <a href=\"/blog/high-blood-pressure-the-silent-condition\">Read more about high blood pressure</a>.</p>\n<figure><img src=\"/assets/uploads/media-uploader/blood-pressure-monitor1797236213.jpg\" alt=\"A blood pressure monitor showing a reading\" style=\"width:100%;height:auto;border-radius:10px\" /><figcaption style=\"font-size:13px;color:#6b7785\">A blood pressure check takes only a few minutes.</figcaption></figure>\n<h2>2. Blood sugar (diabetes)</h2>\n<p>Type 2 diabetes often develops slowly and without clear signs. A simple blood test can show whether your blood sugar is normal, higher than normal, or in the diabetes range. It is especially worth doing if you are overweight, have a family history of diabetes, or have had high blood sugar during pregnancy. <a href=\"/blog/diabetes-early-signs-testing-and-prevention\">Read more about diabetes</a>.</p>\n<h2>3. Cholesterol and other blood tests</h2>\n<p>Your doctor may suggest tests for cholesterol, kidney and liver function, or a full blood count, depending on your age and health. Our laboratory is inside the clinic, so tests can usually be done during the same visit.</p>\n<figure><img src=\"/assets/uploads/media-uploader/deva-clinic-laboratory.jpg\" alt=\"The laboratory and sample collection room at Deva Medical Center\" style=\"width:100%;height:auto;border-radius:10px\" /><figcaption style=\"font-size:13px;color:#6b7785\">Our on-site laboratory and sample collection room.</figcaption></figure>\n<h2>4. A dental check-up</h2>\n<p>Seeing a dentist regularly, usually every six months, helps catch tooth decay and gum disease before they cause pain. A professional cleaning removes the hard tartar that brushing cannot. If you have not seen a dentist in the past year, make it one of your first appointments of 2027. <a href=\"/book\">Book a dental appointment online</a>.</p>\n<figure><img src=\"/assets/uploads/media-uploader/deva-clinic-dental-waiting-area.jpg\" alt=\"The waiting area outside the dentistry department\" style=\"width:100%;height:auto;border-radius:10px\" /><figcaption style=\"font-size:13px;color:#6b7785\">The waiting area outside our dentistry department.</figcaption></figure>\n<h2>5. Women's health screening</h2>\n<p>Cervical cancer is one of the most preventable cancers when it is found early through screening. Ask our gynaecologists when you should be screened and how often, and use the visit to discuss family planning, breast health or any other concerns. <a href=\"/blog/cervical-cancer-screening-what-every-woman-should-know\">Read more about cervical cancer screening</a>.</p>\n<h2>6. Your child's check-up</h2>\n<p>Regular visits with a paediatrician help make sure your child is growing well and is up to date with vaccinations. The start of the school year is a good reminder. Children should also see a dentist early and regularly. <a href=\"/blog/childrens-teeth-first-dental-visit-and-brushing\">Read about children's first dental visit</a>.</p>\n<figure><img src=\"/assets/uploads/media-uploader/deva-clinic-kids-corner.jpg\" alt=\"The children's play corner in the waiting room\" style=\"width:100%;height:auto;border-radius:10px\" /><figcaption style=\"font-size:13px;color:#6b7785\">A play corner keeps children busy while they wait.</figcaption></figure>\n<h2>7. A review of your medicines</h2>\n<p>If you take medicines regularly, ask your doctor to review them once a year, including any herbal remedies or supplements. Some may no longer be needed, and others may need a new dose. <a href=\"/blog/how-to-take-your-medicine-correctly\">Read our tips on taking medicine correctly</a>.</p>\n<h2>Small habits that make a big difference</h2>\n<ul>\n<li>Move for at least 30 minutes on most days: walking counts.</li>\n<li>Eat more vegetables, fruit and beans, and less salt and sugar.</li>\n<li>Drink water instead of sugary drinks, and limit alcohol.</li>\n<li>If you smoke, talk to your doctor about help to stop.</li>\n<li>Sleep well, and talk to someone if you feel stressed or low.</li>\n</ul>\n<h2>Start the year with a check-up at Deva</h2>\n<p>Our doctors in internal medicine, gynaecology, paediatrics and dentistry, together with our on-site laboratory, can help you with all of these checks in one place. We are open Monday – Saturday, 8:00 AM – 8:00 PM, in Nyarutarama, Kigali, with free parking.</p>\n<p><a href=\"/book\">Book a dental appointment online</a>, or call or WhatsApp <a href=\"tel:+250788333111\">0788 333 111</a> to see any of our doctors. Happy and healthy New Year from all of us at Deva Medical Center!</p>\n<p><em>This article is general information and does not replace advice from your own doctor. Your doctor will tell you which checks are right for you.</em></p>",
+      "metaDescription": "Seven health checks to book in 2027: blood pressure, blood sugar, blood tests, dental check-up, cervical screening, children's check-ups and a medicine review. Deva Medical Center, Kigali.",
+      "status": "published",
+      "postToGoogle": false
     }
   ]
 }
